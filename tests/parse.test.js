@@ -176,6 +176,19 @@ test('should ignore a value without a property identifier', () => {
   )
 })
 
+test('should ignore a property identifier without a value', () => {
+  // SGF has no properties without values; `B[]` is a pass, `B` is nothing.
+  assert.deepEqual(
+    getJSON(sgf.parse('(;B;W[aa]KO;AB)')[0]),
+    getJSON({
+      data: {},
+      children: [{data: {W: ['aa']}, children: [{data: {}, children: []}]}],
+    }),
+  )
+
+  assert.deepEqual(sgf.parse('(;B[]KO[])')[0].data, {B: [''], KO: ['']})
+})
+
 test('should ignore empty variations', () => {
   assert.deepEqual(
     getJSON(sgf.parse('(;B[hh]()(;W[ii])()(;W[hi]C[h]))')[0]),
