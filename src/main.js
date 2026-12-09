@@ -2,7 +2,7 @@ const {
   tokenizeIter,
   tokenizeBufferIter,
   tokenize,
-  tokenizeBuffer
+  tokenizeBuffer,
 } = require('./tokenize')
 const {parse, parseTokens, parseBuffer, parseFile} = require('./parse')
 const {stringify} = require('./stringify')
@@ -19,7 +19,7 @@ Object.assign(
     parseTokens,
     parseBuffer,
     parseFile,
-    stringify
+    stringify,
   },
-  helper
+  helper,
 )

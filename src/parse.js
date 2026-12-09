@@ -28,7 +28,7 @@ function _parseTokens(peekableTokens, parentId, options) {
         id: getId(),
         data: {},
         parentId: lastNode == null ? parentId : lastNode.id,
-        children: []
+        children: [],
       }
 
       if (dictionary != null) dictionary[node.id] = node
@@ -52,7 +52,7 @@ function _parseTokens(peekableTokens, parentId, options) {
             ? value
             : value
                 .split('')
-                .filter(x => x.toUpperCase() === x)
+                .filter((x) => x.toUpperCase() === x)
                 .join('')
 
         if (identifier !== '') {
@@ -70,7 +70,7 @@ function _parseTokens(peekableTokens, parentId, options) {
       throw new Error(`Unexpected token at ${row + 1}:${col + 1}`)
     } else {
       throw new Error(
-        `Unexpected token type '${type}' at ${row + 1}:${col + 1}`
+        `Unexpected token type '${type}' at ${row + 1}:${col + 1}`,
       )
     }
 
@@ -82,7 +82,7 @@ function _parseTokens(peekableTokens, parentId, options) {
       id: null,
       data: {},
       parentId: null,
-      children: []
+      children: [],
     }
   } else {
     onNodeCreated({node})
@@ -110,36 +110,39 @@ function _parseTokens(peekableTokens, parentId, options) {
   return anchor
 }
 
-exports.parseTokens = function(
+exports.parseTokens = function (
   tokens,
   {
-    getId = (id => () => id++)(0),
+    getId = (
+      (id) => () =>
+        id++
+    )(0),
     dictionary = null,
     onProgress = () => {},
-    onNodeCreated = () => {}
-  } = {}
+    onNodeCreated = () => {},
+  } = {},
 ) {
   let node = _parseTokens(new Peekable(tokens), null, {
     getId,
     dictionary,
     onProgress,
-    onNodeCreated
+    onNodeCreated,
   })
 
   return node.id == null ? node.children : [node]
 }
 
-exports.parse = function(contents, options = {}) {
+exports.parse = function (contents, options = {}) {
   return exports.parseTokens(tokenizeIter(contents), options)
 }
 
-exports.parseBuffer = function(buffer, options = {}) {
+exports.parseBuffer = function (buffer, options = {}) {
   return exports.parseTokens(
     tokenizeBufferIter(buffer, {encoding: options.encoding}),
-    options
+    options,
   )
 }
 
-exports.parseFile = function(filename, options = {}) {
+exports.parseFile = function (filename, options = {}) {
   return exports.parseBuffer(fs.readFileSync(filename), options)
 }

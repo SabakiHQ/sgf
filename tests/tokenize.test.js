@@ -1,7 +1,7 @@
 const t = require('tap')
 const {tokenize} = require('..')
 
-t.test('should track source position correctly', t => {
+t.test('should track source position correctly', (t) => {
   let contents = '(;B[aa]SZ[19]\n;AB[cc]\n[dd:ee])'
   let len = contents.length - 1
 
@@ -12,7 +12,7 @@ t.test('should track source position correctly', t => {
       row: 0,
       col: 0,
       pos: 0,
-      progress: 0 / len
+      progress: 0 / len,
     },
     {type: 'semicolon', value: ';', row: 0, col: 1, pos: 1, progress: 1 / len},
     {type: 'prop_ident', value: 'B', row: 0, col: 2, pos: 2, progress: 2 / len},
@@ -22,7 +22,7 @@ t.test('should track source position correctly', t => {
       row: 0,
       col: 3,
       pos: 3,
-      progress: 3 / len
+      progress: 3 / len,
     },
     {
       type: 'prop_ident',
@@ -30,7 +30,7 @@ t.test('should track source position correctly', t => {
       row: 0,
       col: 7,
       pos: 7,
-      progress: 7 / len
+      progress: 7 / len,
     },
     {
       type: 'c_value_type',
@@ -38,7 +38,7 @@ t.test('should track source position correctly', t => {
       row: 0,
       col: 9,
       pos: 9,
-      progress: 9 / len
+      progress: 9 / len,
     },
     {
       type: 'semicolon',
@@ -46,7 +46,7 @@ t.test('should track source position correctly', t => {
       row: 1,
       col: 0,
       pos: 14,
-      progress: 14 / len
+      progress: 14 / len,
     },
     {
       type: 'prop_ident',
@@ -54,7 +54,7 @@ t.test('should track source position correctly', t => {
       row: 1,
       col: 1,
       pos: 15,
-      progress: 15 / len
+      progress: 15 / len,
     },
     {
       type: 'c_value_type',
@@ -62,7 +62,7 @@ t.test('should track source position correctly', t => {
       row: 1,
       col: 3,
       pos: 17,
-      progress: 17 / len
+      progress: 17 / len,
     },
     {
       type: 'c_value_type',
@@ -70,7 +70,7 @@ t.test('should track source position correctly', t => {
       row: 2,
       col: 0,
       pos: 22,
-      progress: 22 / len
+      progress: 22 / len,
     },
     {
       type: 'parenthesis',
@@ -78,14 +78,14 @@ t.test('should track source position correctly', t => {
       row: 2,
       col: 7,
       pos: 29,
-      progress: 29 / len
-    }
+      progress: 29 / len,
+    },
   ])
 
   t.end()
 })
 
-t.test('should take escaping values into account', t => {
+t.test('should take escaping values into account', (t) => {
   let contents = '(;C[hello\\]world];C[hello\\\\];C[hello])'
   let len = contents.length - 1
 
@@ -96,7 +96,7 @@ t.test('should take escaping values into account', t => {
       row: 0,
       col: 0,
       pos: 0,
-      progress: 0 / len
+      progress: 0 / len,
     },
     {type: 'semicolon', value: ';', row: 0, col: 1, pos: 1, progress: 1 / len},
     {type: 'prop_ident', value: 'C', row: 0, col: 2, pos: 2, progress: 2 / len},
@@ -106,7 +106,7 @@ t.test('should take escaping values into account', t => {
       row: 0,
       col: 3,
       pos: 3,
-      progress: 3 / len
+      progress: 3 / len,
     },
     {
       type: 'semicolon',
@@ -114,7 +114,7 @@ t.test('should take escaping values into account', t => {
       row: 0,
       col: 17,
       pos: 17,
-      progress: 17 / len
+      progress: 17 / len,
     },
     {
       type: 'prop_ident',
@@ -122,7 +122,7 @@ t.test('should take escaping values into account', t => {
       row: 0,
       col: 18,
       pos: 18,
-      progress: 18 / len
+      progress: 18 / len,
     },
     {
       type: 'c_value_type',
@@ -130,7 +130,7 @@ t.test('should take escaping values into account', t => {
       row: 0,
       col: 19,
       pos: 19,
-      progress: 19 / len
+      progress: 19 / len,
     },
     {
       type: 'semicolon',
@@ -138,7 +138,7 @@ t.test('should take escaping values into account', t => {
       row: 0,
       col: 28,
       pos: 28,
-      progress: 28 / len
+      progress: 28 / len,
     },
     {
       type: 'prop_ident',
@@ -146,7 +146,7 @@ t.test('should take escaping values into account', t => {
       row: 0,
       col: 29,
       pos: 29,
-      progress: 29 / len
+      progress: 29 / len,
     },
     {
       type: 'c_value_type',
@@ -154,7 +154,7 @@ t.test('should take escaping values into account', t => {
       row: 0,
       col: 30,
       pos: 30,
-      progress: 30 / len
+      progress: 30 / len,
     },
     {
       type: 'parenthesis',
@@ -162,8 +162,8 @@ t.test('should take escaping values into account', t => {
       row: 0,
       col: 37,
       pos: 37,
-      progress: 37 / len
-    }
+      progress: 37 / len,
+    },
   ])
 
   contents = '(;C[\\];B[aa];W[bb])'
@@ -176,7 +176,7 @@ t.test('should take escaping values into account', t => {
       row: 0,
       col: 0,
       pos: 0,
-      progress: 0 / len
+      progress: 0 / len,
     },
     {type: 'semicolon', value: ';', row: 0, col: 1, pos: 1, progress: 1 / len},
     {type: 'prop_ident', value: 'C', row: 0, col: 2, pos: 2, progress: 2 / len},
@@ -186,7 +186,7 @@ t.test('should take escaping values into account', t => {
       row: 0,
       col: 3,
       pos: 3,
-      progress: 3 / len
+      progress: 3 / len,
     },
     {
       type: 'semicolon',
@@ -194,7 +194,7 @@ t.test('should take escaping values into account', t => {
       row: 0,
       col: 12,
       pos: 12,
-      progress: 12 / len
+      progress: 12 / len,
     },
     {
       type: 'prop_ident',
@@ -202,7 +202,7 @@ t.test('should take escaping values into account', t => {
       row: 0,
       col: 13,
       pos: 13,
-      progress: 13 / len
+      progress: 13 / len,
     },
     {
       type: 'c_value_type',
@@ -210,7 +210,7 @@ t.test('should take escaping values into account', t => {
       row: 0,
       col: 14,
       pos: 14,
-      progress: 14 / len
+      progress: 14 / len,
     },
     {
       type: 'parenthesis',
@@ -218,14 +218,14 @@ t.test('should take escaping values into account', t => {
       row: 0,
       col: 18,
       pos: 18,
-      progress: 18 / len
-    }
+      progress: 18 / len,
+    },
   ])
 
   t.end()
 })
 
-t.test('should allow lower case properties', t => {
+t.test('should allow lower case properties', (t) => {
   let contents = '(;CoPyright[blah])'
   let len = contents.length - 1
 
@@ -236,7 +236,7 @@ t.test('should allow lower case properties', t => {
       row: 0,
       col: 0,
       pos: 0,
-      progress: 0 / len
+      progress: 0 / len,
     },
     {type: 'semicolon', value: ';', row: 0, col: 1, pos: 1, progress: 1 / len},
     {
@@ -245,7 +245,7 @@ t.test('should allow lower case properties', t => {
       row: 0,
       col: 2,
       pos: 2,
-      progress: 2 / len
+      progress: 2 / len,
     },
     {
       type: 'c_value_type',
@@ -253,7 +253,7 @@ t.test('should allow lower case properties', t => {
       row: 0,
       col: 11,
       pos: 11,
-      progress: 11 / len
+      progress: 11 / len,
     },
     {
       type: 'parenthesis',
@@ -261,14 +261,14 @@ t.test('should allow lower case properties', t => {
       row: 0,
       col: 17,
       pos: 17,
-      progress: 17 / len
-    }
+      progress: 17 / len,
+    },
   ])
 
   t.end()
 })
 
-t.test('should take new lines inside token values into account', t => {
+t.test('should take new lines inside token values into account', (t) => {
   let contents = '(;C[bl\nah])'
   let len = contents.length - 1
 
@@ -279,7 +279,7 @@ t.test('should take new lines inside token values into account', t => {
       row: 0,
       col: 0,
       pos: 0,
-      progress: 0 / len
+      progress: 0 / len,
     },
     {type: 'semicolon', value: ';', row: 0, col: 1, pos: 1, progress: 1 / len},
     {type: 'prop_ident', value: 'C', row: 0, col: 2, pos: 2, progress: 2 / len},
@@ -289,7 +289,7 @@ t.test('should take new lines inside token values into account', t => {
       row: 0,
       col: 3,
       pos: 3,
-      progress: 3 / len
+      progress: 3 / len,
     },
     {
       type: 'parenthesis',
@@ -297,14 +297,14 @@ t.test('should take new lines inside token values into account', t => {
       row: 1,
       col: 3,
       pos: 10,
-      progress: 10 / len
-    }
+      progress: 10 / len,
+    },
   ])
 
   t.end()
 })
 
-t.test('should return invalid tokens', t => {
+t.test('should return invalid tokens', (t) => {
   let contents = '(;C[hi]%[invalid])'
   let len = contents.length - 1
 
@@ -315,7 +315,7 @@ t.test('should return invalid tokens', t => {
       row: 0,
       col: 0,
       pos: 0,
-      progress: 0 / len
+      progress: 0 / len,
     },
     {
       type: 'semicolon',
@@ -323,7 +323,7 @@ t.test('should return invalid tokens', t => {
       row: 0,
       col: 1,
       pos: 1,
-      progress: 1 / len
+      progress: 1 / len,
     },
     {
       type: 'prop_ident',
@@ -331,7 +331,7 @@ t.test('should return invalid tokens', t => {
       row: 0,
       col: 2,
       pos: 2,
-      progress: 2 / len
+      progress: 2 / len,
     },
     {
       type: 'c_value_type',
@@ -339,7 +339,7 @@ t.test('should return invalid tokens', t => {
       row: 0,
       col: 3,
       pos: 3,
-      progress: 3 / len
+      progress: 3 / len,
     },
     {
       type: 'invalid',
@@ -347,7 +347,7 @@ t.test('should return invalid tokens', t => {
       row: 0,
       col: 7,
       pos: 7,
-      progress: 7 / len
+      progress: 7 / len,
     },
     {
       type: 'c_value_type',
@@ -355,7 +355,7 @@ t.test('should return invalid tokens', t => {
       row: 0,
       col: 8,
       pos: 8,
-      progress: 8 / len
+      progress: 8 / len,
     },
     {
       type: 'parenthesis',
@@ -363,8 +363,8 @@ t.test('should return invalid tokens', t => {
       row: 0,
       col: 17,
       pos: 17,
-      progress: 17 / len
-    }
+      progress: 17 / len,
+    },
   ])
 
   t.end()
