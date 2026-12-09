@@ -112,6 +112,11 @@ A tree _node_ is represented by an object of the following form:
 `data` contains node properties which matches their
 [SGF property](https://www.red-bean.com/sgf/proplist.html) equivalent.
 
+Property values are unescaped strings. A composed value such as `LB[aa:label]`
+or `AP[name:version]` is not split into its two parts, and a colon that was
+escaped in the file (`\:`) can't be told apart from the separator afterwards:
+[`sgf.stringify()`](#sgfstringifynodes-options) writes every colon unescaped.
+
 ---
 
 ### Basic Functions
@@ -160,6 +165,9 @@ but text that is valid in two of them can go either way (two names in EUC-JP,
 without any kana, usually read as Chinese), so pass `encoding` if you know it.
 Automatic encoding detection is only possible if optional dependencies are
 installed, otherwise UTF-8 will be used.
+
+The whole buffer is decoded with that one encoding. In a collection whose games
+declare different `CA` values only the first one counts.
 
 #### `sgf.tokenizeBuffer(buffer[, options])`
 
