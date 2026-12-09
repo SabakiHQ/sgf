@@ -165,6 +165,17 @@ test('should not throw on a closing parenthesis without a game', () => {
   assert.deepEqual(sgf.parse(')(;B[aa])'), [])
 })
 
+test('should ignore a value without a property identifier', () => {
+  // It used to be added to the last property of the previous node.
+  assert.deepEqual(
+    getJSON(sgf.parse('(;B[aa];[bb]C[cc])')[0]),
+    getJSON({
+      data: {B: ['aa']},
+      children: [{data: {C: ['cc']}, children: []}],
+    }),
+  )
+})
+
 test('should ignore empty variations', () => {
   assert.deepEqual(
     getJSON(sgf.parse('(;B[hh]()(;W[ii])()(;W[hi]C[h]))')[0]),

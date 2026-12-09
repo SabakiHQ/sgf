@@ -32,6 +32,8 @@ function _parseTokens(peekableTokens, parentId, options) {
         children: [],
       }
 
+      property = null
+
       if (dictionary != null) dictionary[node.id] = node
 
       if (lastNode != null) {
