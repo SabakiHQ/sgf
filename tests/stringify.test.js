@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {stringify} = require('..')
+const {parse, stringify} = require('..')
 
 let gametrees = [
   {
@@ -56,6 +56,13 @@ test('should ignore mixed case node properties', () => {
     }),
     ';B[ab]\n',
   )
+})
+
+test('should escape property values', () => {
+  let node = {data: {C: ['a]b\\c', '[d]']}, children: []}
+
+  assert.equal(stringify(node), ';C[a\\]b\\\\c][[d\\]]\n')
+  assert.deepEqual(parse(stringify([node]))[0].data, node.data)
 })
 
 test('should respect indent option', () => {

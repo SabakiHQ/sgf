@@ -160,6 +160,63 @@ test('should report progress for every game tree and variation', () => {
   assert.equal(progress[2], 1)
 })
 
+test('should fill the dictionary and use getId', () => {
+  let dictionary = {}
+  let id = 10
+  let [root] = sgf.parse('(;B[aa];W[bb](;B[cc])(;B[dd]))', {
+    dictionary,
+    getId: () => `n${id++}`,
+  })
+
+  assert.deepEqual(Object.keys(dictionary), ['n10', 'n11', 'n12', 'n13'])
+  assert.equal(dictionary.n10, root)
+  assert.equal(dictionary.n11, root.children[0])
+  assert.deepEqual(dictionary.n13.data, {B: ['dd']})
+  assert.equal(dictionary.n13.parentId, 'n11')
+  assert.equal(root.parentId, null)
+})
+
+test('should collect the values of a repeated property', () => {
+  assert.deepEqual(sgf.parse('(;AB[aa]AW[bb]AB[cc][dd])')[0].data, {
+    AB: ['aa', 'cc', 'dd'],
+    AW: ['bb'],
+  })
+})
+
+test('should unescape property values', () => {
+  assert.deepEqual(sgf.parse('(;C[a\\]b\\\\c\\\nd])')[0].data, {
+    C: ['a]b\\cd'],
+  })
+})
+
+test('should throw on unexpected tokens with their position', () => {
+  assert.throws(() => sgf.parse('(;B[aa]\n ;W[bb] 1)'), {
+    message: 'Unexpected token at 2:9',
+  })
+  assert.throws(() => sgf.parse('(;C[never closed'), {
+    message: 'Unexpected token at 1:4',
+  })
+})
+
+test('should use the given encoding for buffers', () => {
+  let buffer = Buffer.from([0x28, 0x3b, 0x43, 0x5b, 0xe9, 0x5d, 0x29])
+
+  for (let [encoding, text] of [
+    ['latin1', 'é'],
+    ['koi8-r', 'И'],
+  ]) {
+    assert.deepEqual(sgf.parseBuffer(buffer, {encoding})[0].data, {C: [text]})
+    assert.equal(sgf.tokenizeBuffer(buffer, {encoding})[3].value, `[${text}]`)
+  }
+})
+
+test('should read UTF-8 without a CA property as UTF-8', () => {
+  // Two bytes are too little for any statistics, but they are valid UTF-8.
+  let buffer = Buffer.from('(;PB[é])')
+
+  assert.deepEqual(sgf.parseBuffer(buffer)[0].data, {PB: ['é']})
+})
+
 test('should not throw on a closing parenthesis without a game', () => {
   assert.deepEqual(sgf.parse(')'), [])
   assert.deepEqual(sgf.parse(')(;B[aa])'), [])
