@@ -11,19 +11,27 @@ exports.stringify = function (
   let output = []
   let totalIndent = linebreak !== '' ? indent.repeat(level) : ''
 
-  if (node.data != null) {
-    output.push(totalIndent, ';')
+  // A line without variations is written in a loop, not by recursion, so its
+  // length is not limited by the stack.
+  while (true) {
+    if (node.data != null) {
+      output.push(totalIndent, ';')
 
-    for (let id in node.data) {
-      if (id.toUpperCase() !== id) continue
+      for (let id in node.data) {
+        if (id.toUpperCase() !== id) continue
 
-      output.push(id, '[', node.data[id].map(escapeString).join(']['), ']')
+        output.push(id, '[', node.data[id].map(escapeString).join(']['), ']')
+      }
+
+      output.push(linebreak)
     }
 
-    output.push(linebreak)
+    if (node.children.length !== 1 || level === 0) break
+
+    node = node.children[0]
   }
 
-  if (node.children.length > 1 || (node.children.length > 0 && level === 0)) {
+  if (node.children.length > 0) {
     output.push(totalIndent)
 
     for (let child of node.children) {
@@ -37,8 +45,6 @@ exports.stringify = function (
     }
 
     output.push(linebreak)
-  } else if (node.children.length === 1) {
-    output.push(exports.stringify(node.children[0], {linebreak, indent, level}))
   }
 
   return output.join('')

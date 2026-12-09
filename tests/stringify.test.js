@@ -74,3 +74,22 @@ test('should respect indent option', () => {
     ';CP[Copyright]\n(\n ;B[ab]\n)(\n ;W[ac]\n)\n',
   )
 })
+
+test('should stringify long games without variations', () => {
+  // One stack frame per node used to overflow at a few thousand moves.
+  let root = {data: {GM: ['1']}, children: []}
+  let node = root
+
+  for (let i = 0; i < 50000; i++) {
+    let child = {data: {[i % 2 === 0 ? 'B' : 'W']: ['aa']}, children: []}
+
+    node.children.push(child)
+    node = child
+  }
+
+  let output = stringify([root], {linebreak: ''})
+
+  assert.equal(output.length, '(;GM[1]'.length + 50000 * ';B[aa]'.length + 1)
+  assert.ok(output.startsWith('(;GM[1];B[aa];W[aa];B[aa]'))
+  assert.ok(output.endsWith(';W[aa])'))
+})
