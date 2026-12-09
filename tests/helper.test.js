@@ -12,6 +12,10 @@ describe('parseDates', () => {
   it('should be able to handle empty strings', () => {
     assert.deepEqual(sgf.parseDates(''), [])
   })
+  it('should ignore surrounding whitespace', () => {
+    assert.deepEqual(sgf.parseDates(' 1996-05-06\n'), [[1996, 5, 6]])
+    assert.deepEqual(sgf.parseDates('  '), [])
+  })
   it('should handle short-hand notation', () => {
     assert.deepEqual(sgf.parseDates('1996-05,06'), [
       [1996, 5],
