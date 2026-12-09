@@ -1,8 +1,9 @@
-const {test} = require('node:test')
+const {describe, it, test} = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('path')
 const sgf = require('..')
 const iconv = require('../src/iconv-lite')
+const corpus = require('./encoding-corpus')
 
 // Round-trip cases: take known-correct content, encode it to a legacy charset
 // with NO CA[] declaration, then parse it back (the parser has to auto-detect).
@@ -91,4 +92,81 @@ test('does not throw when no encoding can be determined', () => {
     0x28, 0x3b, 0x50, 0x42, 0x5b, 0x81, 0x40, 0x5d, 0x29,
   ])
   assert.doesNotThrow(() => sgf.parseBuffer(buffer))
+})
+
+describe('recovers the encoding of game records without CA[]', () => {
+  // How many records are read back correctly, out of every name in the corpus
+  // paired with another one: with the names alone, with an event, and with an
+  // event and a result. These are floors: raise them when detection improves.
+  let floors = {
+    shift_jis: [58, 58, 58],
+    // Kanji-only EUC-JP is valid GB 2312 as well. jschardet's statistics break
+    // the tie, so leave some room for them to change.
+    'euc-jp': [10, 40, 50],
+    // 古力 against 孔杰 happens to be four hangul syllables in EUC-KR.
+    gb18030: [59, 60, 60],
+    big5: [60, 60, 60],
+    'euc-kr': [60, 60, 60],
+    // One pair of names is windows-1255 to jschardet, with confidence.
+    'windows-1251': [39, 40, 40],
+    'koi8-r': [40, 40, 40],
+    'windows-1252': [28, 25, 22],
+    // Czech and Slovak letters are letters in windows-1252 too.
+    'windows-1250': [15, 9, 9],
+  }
+
+  for (let [language, {encodings, names, events, results}] of Object.entries(
+    corpus,
+  )) {
+    for (let encoding of encodings) {
+      it(`${language}, ${encoding}`, () => {
+        let recovered = [0, 0, 0]
+
+        for (let [i, name] of names.entries()) {
+          let records = [{PB: name, PW: names[(i * 7 + 3) % names.length]}]
+
+          records.push({...records[0], EV: events[i % events.length]})
+          records.push({...records[1], RE: results[i % results.length]})
+
+          for (let [kind, record] of records.entries()) {
+            let properties = Object.entries(record)
+              .map(([id, value]) => `${id}[${value}]`)
+              .join('')
+            let text = `(;GM[1]FF[4]SZ[19]${properties};B[pd];W[dp])`
+            let buffer = iconv.encode(text, encoding)
+
+            // Not every name can be written in every encoding.
+            if (iconv.decode(buffer, encoding) !== text) continue
+
+            let {data} = sgf.parseBuffer(buffer)[0]
+
+            if (Object.keys(record).every((id) => data[id][0] === record[id]))
+              recovered[kind]++
+          }
+        }
+
+        for (let [kind, floor] of floors[encoding].entries()) {
+          assert.ok(
+            recovered[kind] >= floor,
+            `recovered ${recovered[kind]}, expected at least ${floor}`,
+          )
+        }
+      })
+    }
+  }
+})
+
+test('guesses an encoding for any bytes', () => {
+  let seed = 1
+  let random = (n) => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n
+
+  for (let i = 0; i < 2000; i++) {
+    let buffer = Buffer.from(
+      [...Array(random(80))].map(
+        () => [0x5b + random(3), 0x80 + random(0x80), random(0x80)][random(3)],
+      ),
+    )
+
+    assert.doesNotThrow(() => sgf.tokenizeBuffer(buffer))
+  }
 })
