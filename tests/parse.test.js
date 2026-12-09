@@ -160,6 +160,11 @@ test('should report progress for every game tree and variation', () => {
   assert.equal(progress[2], 1)
 })
 
+test('should not throw on a closing parenthesis without a game', () => {
+  assert.deepEqual(sgf.parse(')'), [])
+  assert.deepEqual(sgf.parse(')(;B[aa])'), [])
+})
+
 test('should ignore empty variations', () => {
   assert.deepEqual(
     getJSON(sgf.parse('(;B[hh]()(;W[ii])()(;W[hi]C[h]))')[0]),
