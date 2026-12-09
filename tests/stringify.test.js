@@ -57,3 +57,20 @@ test('should ignore mixed case node properties', () => {
     ';B[ab]\n',
   )
 })
+
+test('should respect indent option', () => {
+  assert.equal(
+    stringify(gametrees, {indent: '\t'}),
+    '(\n\t;B[aa]SZ[19]\n\t;AB[cc][dd:ee]\n)(\n\t;CP[Copyright]\n\t(\n\t\t;B[ab]\n\t)(\n\t\t;W[ac]\n\t)\n)\n',
+  )
+
+  assert.equal(
+    stringify(gametrees, {indent: ''}),
+    '(\n;B[aa]SZ[19]\n;AB[cc][dd:ee]\n)(\n;CP[Copyright]\n(\n;B[ab]\n)(\n;W[ac]\n)\n)\n',
+  )
+
+  assert.equal(
+    stringify(gametrees[1], {indent: ' '}),
+    ';CP[Copyright]\n(\n ;B[ab]\n)(\n ;W[ac]\n)\n',
+  )
+})

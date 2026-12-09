@@ -5,7 +5,7 @@ exports.stringify = function (
   {linebreak = '\n', indent = '  ', level = 0} = {},
 ) {
   if (Array.isArray(node)) {
-    return exports.stringify({children: node}, {linebreak, level})
+    return exports.stringify({children: node}, {linebreak, indent, level})
   }
 
   let output = []
@@ -30,7 +30,7 @@ exports.stringify = function (
       output.push(
         '(',
         linebreak,
-        exports.stringify(child, {linebreak, level: level + 1}),
+        exports.stringify(child, {linebreak, indent, level: level + 1}),
         totalIndent,
         ')',
       )
@@ -38,7 +38,7 @@ exports.stringify = function (
 
     output.push(linebreak)
   } else if (node.children.length === 1) {
-    output.push(exports.stringify(node.children[0], {linebreak, level}))
+    output.push(exports.stringify(node.children[0], {linebreak, indent, level}))
   }
 
   return output.join('')

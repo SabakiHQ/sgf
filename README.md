@@ -226,7 +226,7 @@ encoding.
 - `nodes` [`<NodeObject[]>`](#node-object)
 - `options` `<Object>` _(optional)_
   - `linebreak` `<String>` _(optional)_ - Default: `"\n"`
-  - `indent` `<String>` _(optional)_ - Default: `" "`
+  - `indent` `<String>` _(optional)_ - Default: `"  "` (two spaces)
 
 Returns an SGF string representing the root nodes `nodes`.
 
