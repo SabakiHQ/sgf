@@ -1,4 +1,5 @@
-const t = require('tap')
+const {test} = require('node:test')
+const assert = require('node:assert/strict')
 const path = require('path')
 const sgf = require('..')
 const iconv = require('../src/iconv-lite')
@@ -56,43 +57,38 @@ const roundtrip = [
 ]
 
 for (let testCase of roundtrip) {
-  t.test(`recovers ${testCase.name}`, (t) => {
+  test(`recovers ${testCase.name}`, () => {
     let buffer = iconv.encode(testCase.sgf, testCase.encoding)
     let root = sgf.parseBuffer(buffer)[0]
 
     for (let prop in testCase.expect) {
-      t.equal(root.data[prop][0], testCase.expect[prop], prop)
+      assert.equal(root.data[prop][0], testCase.expect[prop], prop)
     }
-
-    t.end()
   })
 }
 
-t.test('a declared CA[] takes precedence over auto-detection', (t) => {
+test('a declared CA[] takes precedence over auto-detection', () => {
   // The bytes are EUC-KR, and CA says so, even though nothing else marks it.
   let buffer = iconv.encode('(;GM[1]FF[4]CA[EUC-KR]PB[신진서];B[pd])', 'euc-kr')
-  t.equal(sgf.parseBuffer(buffer)[0].data.PB[0], '신진서')
-  t.end()
+  assert.equal(sgf.parseBuffer(buffer)[0].data.PB[0], '신진서')
 })
 
-t.test('recovers a real Nihon Ki-in Shift-JIS file (Sabaki #1029)', (t) => {
+test('recovers a real Nihon Ki-in Shift-JIS file (Sabaki #1029)', () => {
   // No CA[], Shift-JIS, and too short for jschardet -- the case that used to
   // throw "Encoding not recognized: 'null'".
   let root = sgf.parseFile(
     path.resolve(__dirname, 'sgf/encoding/nihon-kiin.sgf'),
   )[0]
 
-  t.equal(root.data.PW[0], '党毅飛')
-  t.ok(root.data.TE[0].includes('世界最高棋士決定戦'))
-  t.end()
+  assert.equal(root.data.PW[0], '党毅飛')
+  assert.ok(root.data.TE[0].includes('世界最高棋士決定戦'))
 })
 
-t.test('does not throw when no encoding can be determined', (t) => {
+test('does not throw when no encoding can be determined', () => {
   // A tiny buffer with a high byte that jschardet reports as null. Previously
   // this crashed in iconv.decode(buffer, null).
   let buffer = Buffer.from([
     0x28, 0x3b, 0x50, 0x42, 0x5b, 0x81, 0x40, 0x5d, 0x29,
   ])
-  t.doesNotThrow(() => sgf.parseBuffer(buffer))
-  t.end()
+  assert.doesNotThrow(() => sgf.parseBuffer(buffer))
 })

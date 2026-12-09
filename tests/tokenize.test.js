@@ -1,11 +1,12 @@
-const t = require('tap')
+const {test} = require('node:test')
+const assert = require('node:assert/strict')
 const {tokenize} = require('..')
 
-t.test('should track source position correctly', (t) => {
+test('should track source position correctly', () => {
   let contents = '(;B[aa]SZ[19]\n;AB[cc]\n[dd:ee])'
   let len = contents.length - 1
 
-  t.same(tokenize(contents), [
+  assert.deepEqual(tokenize(contents), [
     {
       type: 'parenthesis',
       value: '(',
@@ -81,15 +82,13 @@ t.test('should track source position correctly', (t) => {
       progress: 29 / len,
     },
   ])
-
-  t.end()
 })
 
-t.test('should take escaping values into account', (t) => {
+test('should take escaping values into account', () => {
   let contents = '(;C[hello\\]world];C[hello\\\\];C[hello])'
   let len = contents.length - 1
 
-  t.same(tokenize(contents), [
+  assert.deepEqual(tokenize(contents), [
     {
       type: 'parenthesis',
       value: '(',
@@ -169,7 +168,7 @@ t.test('should take escaping values into account', (t) => {
   contents = '(;C[\\];B[aa];W[bb])'
   len = contents.length - 1
 
-  t.same(tokenize(contents), [
+  assert.deepEqual(tokenize(contents), [
     {
       type: 'parenthesis',
       value: '(',
@@ -221,15 +220,13 @@ t.test('should take escaping values into account', (t) => {
       progress: 18 / len,
     },
   ])
-
-  t.end()
 })
 
-t.test('should allow lower case properties', (t) => {
+test('should allow lower case properties', () => {
   let contents = '(;CoPyright[blah])'
   let len = contents.length - 1
 
-  t.same(tokenize(contents), [
+  assert.deepEqual(tokenize(contents), [
     {
       type: 'parenthesis',
       value: '(',
@@ -264,15 +261,13 @@ t.test('should allow lower case properties', (t) => {
       progress: 17 / len,
     },
   ])
-
-  t.end()
 })
 
-t.test('should take new lines inside token values into account', (t) => {
+test('should take new lines inside token values into account', () => {
   let contents = '(;C[bl\nah])'
   let len = contents.length - 1
 
-  t.same(tokenize(contents), [
+  assert.deepEqual(tokenize(contents), [
     {
       type: 'parenthesis',
       value: '(',
@@ -300,15 +295,13 @@ t.test('should take new lines inside token values into account', (t) => {
       progress: 10 / len,
     },
   ])
-
-  t.end()
 })
 
-t.test('should return invalid tokens', (t) => {
+test('should return invalid tokens', () => {
   let contents = '(;C[hi]%[invalid])'
   let len = contents.length - 1
 
-  t.same(tokenize(contents), [
+  assert.deepEqual(tokenize(contents), [
     {
       type: 'parenthesis',
       value: '(',
@@ -366,6 +359,4 @@ t.test('should return invalid tokens', (t) => {
       progress: 17 / len,
     },
   ])
-
-  t.end()
 })
