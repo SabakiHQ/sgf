@@ -11,11 +11,12 @@ function _parseTokens(peekableTokens, parentId, options) {
   let node, property
 
   while (!peekableTokens.peek().done) {
-    let {type, value, row, col} = peekableTokens.peek().value
+    let {type, value, row, col, progress} = peekableTokens.peek().value
 
     if (type === 'parenthesis' && value === '(') break
     if (type === 'parenthesis' && value === ')') {
       if (node != null) onNodeCreated({node})
+      onProgress({progress})
       return anchor
     }
 

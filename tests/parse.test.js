@@ -141,6 +141,25 @@ test('should be able to correctly parse a game that misses initial ;', () => {
   assert.deepEqual(trees2, trees3)
 })
 
+test('should report progress for every game tree and variation', () => {
+  let progress = []
+  let onProgress = (evt) => progress.push(evt.progress)
+
+  // No variations: nothing used to be reported at all.
+  sgf.parse('(;B[aa];W[bb])(;B[cc])(;B[dd])', {onProgress})
+
+  assert.equal(progress.length, 3)
+  assert.ok(progress.every((x, i) => i === 0 || x > progress[i - 1]))
+  assert.ok(progress[0] > 0)
+  assert.equal(progress[2], 1)
+
+  progress = []
+  sgf.parse('(;B[aa](;W[bb])(;W[cc]))', {onProgress})
+
+  assert.equal(progress.length, 3)
+  assert.equal(progress[2], 1)
+})
+
 test('should ignore empty variations', () => {
   assert.deepEqual(
     getJSON(sgf.parse('(;B[hh]()(;W[ii])()(;W[hi]C[h]))')[0]),

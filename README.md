@@ -180,7 +180,8 @@ ids.
 Pass an object to `dictionary` and it will get filled with references to all the
 nodes with their ids as keys.
 
-`onProgress` will be called with an object with the following keys:
+`onProgress` will be called each time a game tree or variation has been read,
+with an object with the following keys:
 
 - `progress` `<Number>` - Between `0` and `1`
 
