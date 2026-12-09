@@ -264,6 +264,11 @@ describe('unescapeString', () => {
     assert.equal(sgf.unescapeString('hello\\\n\rworld'), 'helloworld')
     assert.equal(sgf.unescapeString('hello\\\r\nworld'), 'helloworld')
   })
+  it('should read every kind of linebreak as one linebreak', () => {
+    // FF[4] allows LF, CR, CRLF and LFCR; a lone CR used to vanish.
+    assert.equal(sgf.unescapeString('line1\rline2'), 'line1\nline2')
+    assert.equal(sgf.unescapeString('a\nb\r\nc\n\rd\re'), 'a\nb\nc\nd\ne')
+  })
   it('should unescape backslashes and right brackets', () => {
     assert.equal(sgf.unescapeString('hello wor\\]ld'), 'hello wor]ld')
     assert.equal(sgf.unescapeString('hello wor\\\\ld'), 'hello wor\\ld')
