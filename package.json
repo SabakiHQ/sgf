@@ -3,10 +3,13 @@
   "version": "3.5.0",
   "description": "A library for parsing SGF files.",
   "main": "./src/main.js",
+  "files": [
+    "src"
+  ],
   "scripts": {
-    "test": "tap --allow-incomplete-coverage tests/*.test.js",
+    "test": "node --test --test-timeout=60000 --experimental-test-coverage --test-coverage-include=\"src/**\" \"tests/*.test.js\"",
     "format": "prettier \"**/*.{js,md}\" --write",
-    "format-watch": "onchange \"**/*.{js,md}\" -- prettier --write {{changed}}"
+    "format-check": "prettier \"**/*.{js,md}\" --check"
   },
   "repository": {
     "type": "git",
@@ -31,11 +34,7 @@
     "doken": "^1.0.0"
   },
   "devDependencies": {
-    "iconv-lite": "^0.7.3",
-    "jschardet": "^3.1.4",
-    "onchange": "^7.1.0",
-    "prettier": "3.9.6",
-    "tap": "^21.7.4"
+    "prettier": "3.9.6"
   },
   "optionalDependencies": {
     "iconv-lite": "0.7.x",

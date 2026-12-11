@@ -1,13 +1,10 @@
 const alpha = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
 
-exports.escapeString = function(input) {
-  return input
-    .toString()
-    .replace(/\\/g, '\\\\')
-    .replace(/\]/g, '\\]')
+exports.escapeString = function (input) {
+  return input.toString().replace(/\\/g, '\\\\').replace(/\]/g, '\\]')
 }
 
-exports.unescapeString = function(input) {
+exports.unescapeString = function (input) {
   let result = []
   let inBackslash = false
 
@@ -27,17 +24,17 @@ exports.unescapeString = function(input) {
   return result.join('')
 }
 
-exports.parseDates = function(input) {
+exports.parseDates = function (input) {
   if (
     !input.match(
-      /^(\d{4}(-\d{1,2}(-\d{1,2})?)?(\s*,\s*(\d{4}|(\d{4}-)?\d{1,2}(-\d{1,2})?))*)?$/
+      /^(\d{4}(-\d{1,2}(-\d{1,2})?)?(\s*,\s*(\d{4}|(\d{4}-)?\d{1,2}(-\d{1,2})?))*)?$/,
     )
   )
     return null
 
   if (input.trim() === '') return []
 
-  let dates = input.split(',').map(x => x.trim().split('-'))
+  let dates = input.split(',').map((x) => x.trim().split('-'))
 
   for (let i = 1; i < dates.length; i++) {
     let date = dates[i]
@@ -56,10 +53,10 @@ exports.parseDates = function(input) {
     }
   }
 
-  return dates.map(x => x.map(y => +y))
+  return dates.map((x) => x.map((y) => +y))
 }
 
-exports.stringifyDates = function(dates) {
+exports.stringifyDates = function (dates) {
   if (dates.length === 0) return ''
 
   let datesCopy = [dates[0].slice()]
@@ -82,21 +79,21 @@ exports.stringifyDates = function(dates) {
   }
 
   return datesCopy
-    .map(x => x.map(y => (y > 9 ? '' + y : '0' + y)).join('-'))
+    .map((x) => x.map((y) => (y > 9 ? '' + y : '0' + y)).join('-'))
     .join(',')
 }
 
-exports.parseVertex = function(input) {
+exports.parseVertex = function (input) {
   if (input.length !== 2) return [-1, -1]
-  return input.split('').map(x => alpha.indexOf(x))
+  return input.split('').map((x) => alpha.indexOf(x))
 }
 
-exports.stringifyVertex = function([x, y]) {
+exports.stringifyVertex = function ([x, y]) {
   if (Math.min(x, y) < 0 || Math.max(x, y) >= alpha.length) return ''
   return alpha[x] + alpha[y]
 }
 
-exports.parseCompressedVertices = function(input) {
+exports.parseCompressedVertices = function (input) {
   let colon = input.indexOf(':')
   if (colon < 0) return [exports.parseVertex(input)]
 

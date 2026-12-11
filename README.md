@@ -73,9 +73,12 @@ for example, something like this:
 const sgf = require('@sabaki/sgf')
 const GameTree = require('@sabaki/immutable-gametree')
 
-let getId = (id => () => id++)(0)
+let getId = (
+  (id) => () =>
+    id++
+)(0)
 let rootNodes = sgf.parse(content, {getId})
-let gameTrees = rootNodes.map(rootNode => {
+let gameTrees = rootNodes.map((rootNode) => {
   return new GameTree({getId, root: rootNode})
 })
 ```

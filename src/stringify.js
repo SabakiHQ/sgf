@@ -1,8 +1,8 @@
 const {escapeString} = require('./helper')
 
-exports.stringify = function(
+exports.stringify = function (
   node,
-  {linebreak = '\n', indent = '  ', level = 0} = {}
+  {linebreak = '\n', indent = '  ', level = 0} = {},
 ) {
   if (Array.isArray(node)) {
     return exports.stringify({children: node}, {linebreak, level})
@@ -32,7 +32,7 @@ exports.stringify = function(
         linebreak,
         exports.stringify(child, {linebreak, level: level + 1}),
         totalIndent,
-        ')'
+        ')',
       )
     }
 

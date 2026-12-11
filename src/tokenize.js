@@ -14,7 +14,7 @@ const recoveryCandidates = [
   'euc-jp',
   'euc-kr',
   'windows-1251',
-  'koi8-r'
+  'koi8-r',
 ]
 
 // jschardet is reliable when it has enough high-byte content; below this
@@ -31,12 +31,12 @@ const _tokenize = createTokenizer({
     regexRule('c_value_type', /\[([^\\\]]|\\[^])*\]/y, {lineBreaks: true}),
     {
       type: 'invalid',
-      match: (input, position) => ({length: 1})
-    }
-  ]
+      match: (input, position) => ({length: 1}),
+    },
+  ],
 })
 
-exports.tokenizeIter = function*(contents) {
+exports.tokenizeIter = function* (contents) {
   for (let token of _tokenize(contents)) {
     token.progress = token.pos / (contents.length - 1)
     delete token.length
@@ -104,7 +104,7 @@ function scoreDecoding(str) {
     latin: 0,
     punct: 0,
     junk: 0,
-    repl: 0
+    repl: 0,
   }
   let high = 0
 
@@ -137,7 +137,7 @@ function meaningfulBytes(buffer) {
 
   for (let match of contents.matchAll(/[A-Za-z]+\[((?:[^\\\]]|\\[^])*)\]/g)) {
     let value = match[1]
-    if ([...value].some(c => c.charCodeAt(0) >= 0x80)) result += value
+    if ([...value].some((c) => c.charCodeAt(0) >= 0x80)) result += value
   }
 
   return iconv.encode(result, 'latin1')
@@ -186,14 +186,14 @@ function detectEncoding(buffer) {
   return 'latin1'
 }
 
-exports.tokenizeBufferIter = function*(buffer, {encoding = null} = {}) {
+exports.tokenizeBufferIter = function* (buffer, {encoding = null} = {}) {
   if (encoding == null) encoding = detectEncoding(buffer)
 
   yield* exports.tokenizeIter(iconv.decode(buffer, encoding))
 }
 
-exports.tokenize = contents => [...exports.tokenizeIter(contents)]
+exports.tokenize = (contents) => [...exports.tokenizeIter(contents)]
 
 exports.tokenizeBuffer = (buffer, opts) => [
-  ...exports.tokenizeBufferIter(buffer, opts)
+  ...exports.tokenizeBufferIter(buffer, opts),
 ]

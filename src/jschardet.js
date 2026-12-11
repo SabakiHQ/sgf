@@ -6,7 +6,7 @@ module.exports = (() => {
     return m
   } catch (err) {
     return {
-      detect: () => ({encoding: 'UTF-8'})
+      detect: () => ({encoding: 'UTF-8'}),
     }
   }
 })()

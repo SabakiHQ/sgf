@@ -1,93 +1,82 @@
-const t = require('tap')
+const {describe, it} = require('node:test')
+const assert = require('node:assert/strict')
 const sgf = require('..')
 
-t.test('parseDates', t => {
-  t.test('should parse comma-separated dates', t => {
-    t.same(sgf.parseDates('1996-12-27,1997-01-03'), [
+describe('parseDates', () => {
+  it('should parse comma-separated dates', () => {
+    assert.deepEqual(sgf.parseDates('1996-12-27,1997-01-03'), [
       [1996, 12, 27],
-      [1997, 1, 3]
+      [1997, 1, 3],
     ])
-
-    t.end()
   })
-  t.test('should be able to handle empty strings', t => {
-    t.same(sgf.parseDates(''), [])
-
-    t.end()
+  it('should be able to handle empty strings', () => {
+    assert.deepEqual(sgf.parseDates(''), [])
   })
-  t.test('should handle short-hand notation', t => {
-    t.same(sgf.parseDates('1996-05,06'), [
+  it('should handle short-hand notation', () => {
+    assert.deepEqual(sgf.parseDates('1996-05,06'), [
       [1996, 5],
-      [1996, 6]
+      [1996, 6],
     ])
-    t.same(sgf.parseDates('1996-05,06-01'), [
+    assert.deepEqual(sgf.parseDates('1996-05,06-01'), [
       [1996, 5],
-      [1996, 6, 1]
+      [1996, 6, 1],
     ])
-    t.same(sgf.parseDates('1996-05,1997'), [[1996, 5], [1997]])
-    t.same(sgf.parseDates('1996-05-06,07,08'), [
+    assert.deepEqual(sgf.parseDates('1996-05,1997'), [[1996, 5], [1997]])
+    assert.deepEqual(sgf.parseDates('1996-05-06,07,08'), [
       [1996, 5, 6],
       [1996, 5, 7],
-      [1996, 5, 8]
+      [1996, 5, 8],
     ])
-    t.same(sgf.parseDates('1996,1997'), [[1996], [1997]])
-    t.same(sgf.parseDates('1996-12-27,28,1997-01-03,04'), [
+    assert.deepEqual(sgf.parseDates('1996,1997'), [[1996], [1997]])
+    assert.deepEqual(sgf.parseDates('1996-12-27,28,1997-01-03,04'), [
       [1996, 12, 27],
       [1996, 12, 28],
       [1997, 1, 3],
-      [1997, 1, 4]
+      [1997, 1, 4],
     ])
-
-    t.end()
   })
-
-  t.end()
 })
 
-t.test('stringifyDates', t => {
-  t.test('should work', t => {
-    t.equal(
+describe('stringifyDates', () => {
+  it('should work', () => {
+    assert.equal(
       sgf.stringifyDates([
         [1996, 5],
-        [1996, 6]
+        [1996, 6],
       ]),
-      '1996-05,06'
+      '1996-05,06',
     )
-    t.equal(
+    assert.equal(
       sgf.stringifyDates([
         [1996, 5],
-        [1996, 6, 1]
+        [1996, 6, 1],
       ]),
-      '1996-05,06-01'
+      '1996-05,06-01',
     )
-    t.equal(sgf.stringifyDates([[1996, 5], [1997]]), '1996-05,1997')
-    t.equal(
+    assert.equal(sgf.stringifyDates([[1996, 5], [1997]]), '1996-05,1997')
+    assert.equal(
       sgf.stringifyDates([
         [1996, 5, 6],
         [1996, 5, 7],
-        [1996, 5, 8]
+        [1996, 5, 8],
       ]),
-      '1996-05-06,07,08'
+      '1996-05-06,07,08',
     )
-    t.equal(sgf.stringifyDates([[1996], [1997]]), '1996,1997')
-    t.equal(
+    assert.equal(sgf.stringifyDates([[1996], [1997]]), '1996,1997')
+    assert.equal(
       sgf.stringifyDates([
         [1996, 12, 27],
         [1996, 12, 28],
         [1997, 1, 3],
-        [1997, 1, 4]
+        [1997, 1, 4],
       ]),
-      '1996-12-27,28,1997-01-03,04'
+      '1996-12-27,28,1997-01-03,04',
     )
-
-    t.end()
   })
-  t.test('should be able to handle empty strings', t => {
-    t.equal(sgf.stringifyDates([]), '')
-
-    t.end()
+  it('should be able to handle empty strings', () => {
+    assert.equal(sgf.stringifyDates([]), '')
   })
-  t.test('should be inverse to parseDates', t => {
+  it('should be inverse to parseDates', () => {
     let candidates = [
       [1996],
       [1997],
@@ -96,241 +85,199 @@ t.test('stringifyDates', t => {
       [1996, 5, 6],
       [1996, 5, 7],
       [1996, 6, 6],
-      [1997, 5, 6]
+      [1997, 5, 6],
     ]
 
-    let lists = candidates.flatMap(x =>
-      candidates.flatMap(y => candidates.map(z => [x, y, z]))
+    let lists = candidates.flatMap((x) =>
+      candidates.flatMap((y) => candidates.map((z) => [x, y, z])),
     )
 
-    t.same(
-      lists.map(dates => sgf.parseDates(sgf.stringifyDates(dates))),
-      lists
+    assert.deepEqual(
+      lists.map((dates) => sgf.parseDates(sgf.stringifyDates(dates))),
+      lists,
     )
 
-    t.same(
+    assert.deepEqual(
       sgf.parseDates(
         sgf.stringifyDates([
           [1996, 5],
-          [1996, 6]
-        ])
+          [1996, 6],
+        ]),
       ),
       [
         [1996, 5],
-        [1996, 6]
-      ]
+        [1996, 6],
+      ],
     )
-    t.same(
+    assert.deepEqual(
       sgf.parseDates(
         sgf.stringifyDates([
           [1996, 5, 6],
           [1996, 5, 7],
-          [1996, 5, 8]
-        ])
+          [1996, 5, 8],
+        ]),
       ),
       [
         [1996, 5, 6],
         [1996, 5, 7],
-        [1996, 5, 8]
-      ]
+        [1996, 5, 8],
+      ],
     )
-    t.same(sgf.parseDates(sgf.stringifyDates([[1996], [1997]])), [
+    assert.deepEqual(sgf.parseDates(sgf.stringifyDates([[1996], [1997]])), [
       [1996],
-      [1997]
+      [1997],
     ])
-    t.same(
+    assert.deepEqual(
       sgf.parseDates(
         sgf.stringifyDates([
           [1996, 12, 27],
           [1996, 12, 28],
           [1997, 1, 3],
-          [1997, 1, 4]
-        ])
+          [1997, 1, 4],
+        ]),
       ),
       [
         [1996, 12, 27],
         [1996, 12, 28],
         [1997, 1, 3],
-        [1997, 1, 4]
-      ]
+        [1997, 1, 4],
+      ],
     )
 
-    t.equal(sgf.stringifyDates(sgf.parseDates('1996-05,06')), '1996-05,06')
-    t.equal(
+    assert.equal(sgf.stringifyDates(sgf.parseDates('1996-05,06')), '1996-05,06')
+    assert.equal(
       sgf.stringifyDates(sgf.parseDates('1996-05-06,07,08')),
-      '1996-05-06,07,08'
+      '1996-05-06,07,08',
     )
-    t.equal(sgf.stringifyDates(sgf.parseDates('1996,1997')), '1996,1997')
-    t.equal(
+    assert.equal(sgf.stringifyDates(sgf.parseDates('1996,1997')), '1996,1997')
+    assert.equal(
       sgf.stringifyDates(sgf.parseDates('1996-12-27,28,1997-01-03,04')),
-      '1996-12-27,28,1997-01-03,04'
+      '1996-12-27,28,1997-01-03,04',
     )
-
-    t.end()
   })
-
-  t.end()
 })
 
-t.test('parseVertex', t => {
-  t.test('should return [-1, -1] when passing string with length > 2', t => {
-    t.same(sgf.parseVertex(''), [-1, -1])
-    t.same(sgf.parseVertex('d'), [-1, -1])
-    t.same(sgf.parseVertex('blah'), [-1, -1])
-
-    t.end()
+describe('parseVertex', () => {
+  it('should return [-1, -1] when passing string with length > 2', () => {
+    assert.deepEqual(sgf.parseVertex(''), [-1, -1])
+    assert.deepEqual(sgf.parseVertex('d'), [-1, -1])
+    assert.deepEqual(sgf.parseVertex('blah'), [-1, -1])
   })
-  t.test('should work', t => {
-    t.same(sgf.parseVertex('bb'), [1, 1])
-    t.same(sgf.parseVertex('jj'), [9, 9])
-    t.same(sgf.parseVertex('jf'), [9, 5])
-    t.same(sgf.parseVertex('fa'), [5, 0])
-    t.same(sgf.parseVertex('fA'), [5, 26])
-    t.same(sgf.parseVertex('AB'), [26, 27])
-
-    t.end()
+  it('should work', () => {
+    assert.deepEqual(sgf.parseVertex('bb'), [1, 1])
+    assert.deepEqual(sgf.parseVertex('jj'), [9, 9])
+    assert.deepEqual(sgf.parseVertex('jf'), [9, 5])
+    assert.deepEqual(sgf.parseVertex('fa'), [5, 0])
+    assert.deepEqual(sgf.parseVertex('fA'), [5, 26])
+    assert.deepEqual(sgf.parseVertex('AB'), [26, 27])
   })
-  t.test('should be left inverse to stringifyVertex', t => {
+  it('should be left inverse to stringifyVertex', () => {
     let tests = [
       [-1, -1],
       [10, 5],
       [9, 28],
       [30, 27],
-      [0, 0]
+      [0, 0],
     ]
-    tests.forEach(test =>
-      t.same(sgf.parseVertex(sgf.stringifyVertex(test)), test)
+    tests.forEach((test) =>
+      assert.deepEqual(sgf.parseVertex(sgf.stringifyVertex(test)), test),
     )
-
-    t.end()
   })
-
-  t.end()
 })
 
-t.test('stringifyVertex', t => {
-  t.test('should return empty string when passing negative values', t => {
-    t.equal(sgf.stringifyVertex([-4, -5]), '')
-    t.equal(sgf.stringifyVertex([-4, 5]), '')
-    t.equal(sgf.stringifyVertex([4, -5]), '')
-
-    t.end()
+describe('stringifyVertex', () => {
+  it('should return empty string when passing negative values', () => {
+    assert.equal(sgf.stringifyVertex([-4, -5]), '')
+    assert.equal(sgf.stringifyVertex([-4, 5]), '')
+    assert.equal(sgf.stringifyVertex([4, -5]), '')
   })
-  t.test('should return empty string when passing too big values', t => {
-    t.equal(sgf.stringifyVertex([100, 100]), '')
-    t.equal(sgf.stringifyVertex([100, 1]), '')
-    t.equal(sgf.stringifyVertex([1, 100]), '')
-
-    t.end()
+  it('should return empty string when passing too big values', () => {
+    assert.equal(sgf.stringifyVertex([100, 100]), '')
+    assert.equal(sgf.stringifyVertex([100, 1]), '')
+    assert.equal(sgf.stringifyVertex([1, 100]), '')
   })
-  t.test('should work', t => {
-    t.equal(sgf.stringifyVertex([1, 1]), 'bb')
-    t.equal(sgf.stringifyVertex([9, 9]), 'jj')
-    t.equal(sgf.stringifyVertex([9, 5]), 'jf')
-    t.equal(sgf.stringifyVertex([5, 0]), 'fa')
-    t.equal(sgf.stringifyVertex([5, 26]), 'fA')
-    t.equal(sgf.stringifyVertex([26, 27]), 'AB')
-
-    t.end()
+  it('should work', () => {
+    assert.equal(sgf.stringifyVertex([1, 1]), 'bb')
+    assert.equal(sgf.stringifyVertex([9, 9]), 'jj')
+    assert.equal(sgf.stringifyVertex([9, 5]), 'jf')
+    assert.equal(sgf.stringifyVertex([5, 0]), 'fa')
+    assert.equal(sgf.stringifyVertex([5, 26]), 'fA')
+    assert.equal(sgf.stringifyVertex([26, 27]), 'AB')
   })
-  t.test('should be left inverse to parseVertex', t => {
+  it('should be left inverse to parseVertex', () => {
     let tests = ['', 'df', 'AB', 'fA', 'fa']
-    tests.forEach(test =>
-      t.equal(sgf.stringifyVertex(sgf.parseVertex(test)), test)
+    tests.forEach((test) =>
+      assert.equal(sgf.stringifyVertex(sgf.parseVertex(test)), test),
     )
-
-    t.end()
   })
-
-  t.end()
 })
 
-t.test('parseCompressedVertices', t => {
-  t.test('should handle points normally', t => {
-    t.same(sgf.parseCompressedVertices('ce'), [sgf.parseVertex('ce')])
-    t.same(sgf.parseCompressedVertices('aa'), [sgf.parseVertex('aa')])
-    t.same(sgf.parseCompressedVertices('Az'), [sgf.parseVertex('Az')])
-
-    t.end()
+describe('parseCompressedVertices', () => {
+  it('should handle points normally', () => {
+    assert.deepEqual(sgf.parseCompressedVertices('ce'), [sgf.parseVertex('ce')])
+    assert.deepEqual(sgf.parseCompressedVertices('aa'), [sgf.parseVertex('aa')])
+    assert.deepEqual(sgf.parseCompressedVertices('Az'), [sgf.parseVertex('Az')])
   })
-  t.test('should handle one point compressions', t => {
-    t.same(sgf.parseCompressedVertices('ce:ce'), [sgf.parseVertex('ce')])
-    t.same(sgf.parseCompressedVertices('aa:aa'), [sgf.parseVertex('aa')])
-    t.same(sgf.parseCompressedVertices('Az:Az'), [sgf.parseVertex('Az')])
-
-    t.end()
+  it('should handle one point compressions', () => {
+    assert.deepEqual(sgf.parseCompressedVertices('ce:ce'), [
+      sgf.parseVertex('ce'),
+    ])
+    assert.deepEqual(sgf.parseCompressedVertices('aa:aa'), [
+      sgf.parseVertex('aa'),
+    ])
+    assert.deepEqual(sgf.parseCompressedVertices('Az:Az'), [
+      sgf.parseVertex('Az'),
+    ])
   })
-  t.test('should handle compressions', t => {
-    t.same(sgf.parseCompressedVertices('aa:bb'), [
+  it('should handle compressions', () => {
+    assert.deepEqual(sgf.parseCompressedVertices('aa:bb'), [
       [0, 0],
       [0, 1],
       [1, 0],
-      [1, 1]
+      [1, 1],
     ])
-    t.same(sgf.parseCompressedVertices('bb:aa'), [
+    assert.deepEqual(sgf.parseCompressedVertices('bb:aa'), [
       [0, 0],
       [0, 1],
       [1, 0],
-      [1, 1]
+      [1, 1],
     ])
-
-    t.end()
   })
-
-  t.end()
 })
 
-t.test('escapeString', t => {
-  t.test('should escape backslashes', t => {
-    t.equal(sgf.escapeString('hello\\world'), 'hello\\\\world')
-
-    t.end()
+describe('escapeString', () => {
+  it('should escape backslashes', () => {
+    assert.equal(sgf.escapeString('hello\\world'), 'hello\\\\world')
   })
-  t.test('should escape right brackets', t => {
-    t.equal(sgf.escapeString('hello]world'), 'hello\\]world')
-
-    t.end()
+  it('should escape right brackets', () => {
+    assert.equal(sgf.escapeString('hello]world'), 'hello\\]world')
   })
-  t.test('should not escape left brackets', t => {
-    t.equal(sgf.escapeString('hello[world'), 'hello[world')
-
-    t.end()
+  it('should not escape left brackets', () => {
+    assert.equal(sgf.escapeString('hello[world'), 'hello[world')
   })
-
-  t.end()
 })
 
-t.test('unescapeString', t => {
-  t.test('should ignore escaped linebreaks', t => {
-    t.equal(sgf.unescapeString('hello\\\nworld'), 'helloworld')
-    t.equal(sgf.unescapeString('hello\\\rworld'), 'helloworld')
-    t.equal(sgf.unescapeString('hello\\\n\rworld'), 'helloworld')
-    t.equal(sgf.unescapeString('hello\\\r\nworld'), 'helloworld')
-
-    t.end()
+describe('unescapeString', () => {
+  it('should ignore escaped linebreaks', () => {
+    assert.equal(sgf.unescapeString('hello\\\nworld'), 'helloworld')
+    assert.equal(sgf.unescapeString('hello\\\rworld'), 'helloworld')
+    assert.equal(sgf.unescapeString('hello\\\n\rworld'), 'helloworld')
+    assert.equal(sgf.unescapeString('hello\\\r\nworld'), 'helloworld')
   })
-  t.test('should unescape backslashes and right brackets', t => {
-    t.equal(sgf.unescapeString('hello wor\\]ld'), 'hello wor]ld')
-    t.equal(sgf.unescapeString('hello wor\\\\ld'), 'hello wor\\ld')
-    t.equal(sgf.unescapeString('he\\]llo wor\\\\ld'), 'he]llo wor\\ld')
-
-    t.end()
+  it('should unescape backslashes and right brackets', () => {
+    assert.equal(sgf.unescapeString('hello wor\\]ld'), 'hello wor]ld')
+    assert.equal(sgf.unescapeString('hello wor\\\\ld'), 'hello wor\\ld')
+    assert.equal(sgf.unescapeString('he\\]llo wor\\\\ld'), 'he]llo wor\\ld')
   })
-  t.test('should ignore other backslashes', t => {
-    t.equal(sgf.unescapeString('h\\e\\llo world'), 'hello world')
-    t.equal(sgf.unescapeString('hello\\ world'), 'hello world')
-
-    t.end()
+  it('should ignore other backslashes', () => {
+    assert.equal(sgf.unescapeString('h\\e\\llo world'), 'hello world')
+    assert.equal(sgf.unescapeString('hello\\ world'), 'hello world')
   })
-  t.test('should be left inverse to escapeString', t => {
+  it('should be left inverse to escapeString', () => {
     let texts = ['He()llo Wor\\\\[Foo;Bar]ld\\', 'Hello\\! []World!']
 
-    texts.forEach(text => {
-      t.equal(sgf.unescapeString(sgf.escapeString(text)), text)
+    texts.forEach((text) => {
+      assert.equal(sgf.unescapeString(sgf.escapeString(text)), text)
     })
-
-    t.end()
   })
-
-  t.end()
 })
