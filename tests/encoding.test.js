@@ -256,6 +256,47 @@ test('reads typographic punctuation in English text as windows-1252', () => {
   assert.equal(root.data.C[0], comment)
 })
 
+describe('a few non-ASCII characters in text that is otherwise ASCII', () => {
+  let parse = (text, encoding) =>
+    sgf.parseBuffer(iconv.encode(text, encoding))[0].data
+
+  it('reads Chinese terms in an English review as Chinese', () => {
+    let comment =
+      'Black sets up the two-star opening (二连星布局) and White takes the last corner. A calm start for both.'
+
+    assert.equal(
+      parse(`(;GM[1]FF[4]PB[Black]PW[White]C[${comment}];B[pd])`, 'gbk').C[0],
+      comment,
+    )
+  })
+
+  it('reads a symbol next to a name as Shift_JIS', () => {
+    // Each on its own: the first byte of all three is one windows-1252 has no
+    // character for.
+    for (let name of ['hoshi☆', '＊mari＊', 'suzu♪', 'Kim　Minsu']) {
+      assert.equal(parse(`(;GM[1]FF[4]PB[${name}])`, 'shift_jis').PB[0], name)
+    }
+  })
+
+  it('reads inverted question marks as Spanish, not Polish', () => {
+    let comment = '¿Dónde juegas ahora? ¡Aquí! El niño tiene razón.'
+
+    assert.equal(
+      parse(`(;GM[1]FF[4]C[${comment}];B[pd])`, 'windows-1252').C[0],
+      comment,
+    )
+  })
+
+  it('reads a doubled accent used as a quotation mark as windows-1252', () => {
+    let comment = 'See ``Shape up´´ for more on this kind of move.'
+
+    assert.equal(
+      parse(`(;GM[1]FF[4]C[${comment}];B[pd])`, 'windows-1252').C[0],
+      comment,
+    )
+  })
+})
+
 describe('Korean with a few other characters in it', () => {
   it('is recognized with a hanja next to a name', () => {
     // 23 hangul and one hanja: all of it is everyday Chinese in GB 2312.

@@ -203,7 +203,7 @@ function scanValues(buffer, read) {
   return {counts, ranges}
 }
 
-function scoreMultiByte(buffer, read) {
+function scoreMultiByte(buffer, read, western) {
   let {counts, ranges} = scanValues(buffer, read)
   let characters = 0
   let total = 0
@@ -225,9 +225,10 @@ function scoreMultiByte(buffer, read) {
   }
 
   // Text in these scripts consists mostly of their characters. A few of them
-  // among many Latin letters are more likely accented letters taken for lead
-  // bytes, with the letter after each as its trail byte.
-  if (characters < asciiLetters / 2) score -= 1
+  // among many Latin letters are more likely accented letters or punctuation
+  // taken for lead bytes, as long as the bytes make sense read that way.
+  if (characters < asciiLetters / 2 && western != null && western >= 0)
+    return score - 1
 
   // Hangul and nothing else is what Korean looks like, and what Chinese or
   // Japanese only look like by accident. A long text may have the odd hanja
@@ -242,8 +243,9 @@ function scoreMultiByte(buffer, read) {
 }
 
 // A single-byte encoding accepts any byte, so it is judged by the words it
-// produces. `classify` returns 'upper', 'lower' or null for a high byte.
-function scoreWords(buffer, classify, isPlausible) {
+// produces. `classify` returns 'upper', 'lower' or null for a high byte, and
+// `kindOf` says what a high byte that is no letter counts as.
+function scoreWords(buffer, classify, isPlausible, kindOf = () => 'rare') {
   let {ranges} = scanValues(buffer, () => [1, 'common'])
   let characters = 0
   let total = 0
@@ -266,6 +268,7 @@ function scoreWords(buffer, classify, isPlausible) {
         } else if (isAsciiLetter(b)) {
           word.ascii++
           run = 0
+          if (previous === 'lower' && b <= 0x5a) word.inverted = true
         } else {
           break
         }
@@ -274,10 +277,9 @@ function scoreWords(buffer, classify, isPlausible) {
       }
 
       if (j === i) {
-        // A high byte that is no letter is a symbol at best.
         if (buffer[i] >= 0x80) {
           characters++
-          total += weights.rare
+          total += weights[kindOf(buffer[i])]
         }
 
         i++
@@ -301,26 +303,44 @@ const cyrillic = (upper, lower) => (buffer) =>
     (word) => word.ascii === 0 && !word.inverted,
   )
 
-const latin = (isLetter) => (buffer) =>
+// `upper` and `lower` list the letters below C0, `unused` the bytes the
+// encoding has no character for.
+const latin = (upper, lower, unused) => (buffer) =>
   scoreWords(
     buffer,
-    (b) => (isLetter(b) ? 'lower' : null),
-    // Accented letters come one or two at a time, in words otherwise ASCII.
+    (b) =>
+      upper.includes(b) || (between(b, 0xc0, 0xde) && b !== 0xd7)
+        ? 'upper'
+        : lower.includes(b) || (b >= 0xdf && b !== 0xf7)
+          ? 'lower'
+          : null,
+    // Accented letters come one or two at a time, in words otherwise ASCII,
+    // and no capital follows a small one.
     (word) =>
       word.longestRun <= 2 &&
       word.ascii > 0 &&
-      word.letters <= Math.max(2, word.ascii),
+      word.letters <= Math.max(2, word.ascii) &&
+      !word.inverted,
+    // Quotes, dashes, currency and the like are at home in Western text.
+    (b) => (unused.includes(b) ? 'invalid' : 'symbol'),
   )
 
-const isLatinLetter = (b) => b >= 0xc0 && b !== 0xd7 && b !== 0xf7
+const windows1252 = latin(
+  [0x8a, 0x8c, 0x8e, 0x9f],
+  [0x9a, 0x9c, 0x9e],
+  [0x81, 0x8d, 0x8f, 0x90, 0x9d],
+)
 
 // In order of preference when the scores are equal.
+const multiByte = (encoding) => (buffer, western) =>
+  scoreMultiByte(buffer, readers[encoding], western)
+
 const candidates = [
-  ['shift_jis', (buffer) => scoreMultiByte(buffer, readers.shift_jis)],
-  ['gb18030', (buffer) => scoreMultiByte(buffer, readers.gb18030)],
-  ['big5', (buffer) => scoreMultiByte(buffer, readers.big5)],
-  ['euc-jp', (buffer) => scoreMultiByte(buffer, readers['euc-jp'])],
-  ['euc-kr', (buffer) => scoreMultiByte(buffer, readers['euc-kr'])],
+  ['shift_jis', multiByte('shift_jis')],
+  ['gb18030', multiByte('gb18030')],
+  ['big5', multiByte('big5')],
+  ['euc-jp', multiByte('euc-jp')],
+  ['euc-kr', multiByte('euc-kr')],
   [
     'windows-1251',
     cyrillic(
@@ -335,23 +355,13 @@ const candidates = [
       (b) => between(b, 0xc0, 0xdf) || b === 0xa3,
     ),
   ],
-  [
-    'windows-1252',
-    latin(
-      (b) =>
-        isLatinLetter(b) ||
-        [0x8a, 0x8c, 0x8e, 0x9a, 0x9c, 0x9e, 0x9f].includes(b),
-    ),
-  ],
+  ['windows-1252', (buffer, western) => western],
   [
     'windows-1250',
     latin(
-      (b) =>
-        isLatinLetter(b) ||
-        [
-          0x8a, 0x8c, 0x8d, 0x8e, 0x8f, 0x9a, 0x9c, 0x9d, 0x9e, 0x9f, 0xa3,
-          0xa5, 0xaa, 0xaf, 0xb3, 0xb9, 0xba, 0xbc, 0xbe, 0xbf,
-        ].includes(b),
+      [0x8a, 0x8c, 0x8d, 0x8e, 0x8f, 0xa3, 0xa5, 0xaa, 0xaf, 0xbc],
+      [0x9a, 0x9c, 0x9d, 0x9e, 0x9f, 0xb3, 0xb9, 0xba, 0xbe, 0xbf],
+      [0x81, 0x83, 0x88, 0x90, 0x98],
     ),
   ],
 ]
@@ -427,9 +437,10 @@ exports.guessEncoding = function (buffer) {
   // UTF-16 and UTF-32 are recognized by their byte order mark.
   if (known && /^utf-(16|32)/.test(known)) return detected.encoding
 
+  let western = windows1252(buffer)
   let scores = candidates
     .filter(([encoding]) => iconv.encodingExists(encoding))
-    .map(([encoding, score]) => ({encoding, score: score(buffer)}))
+    .map(([encoding, score]) => ({encoding, score: score(buffer, western)}))
     .filter((x) => x.score != null)
 
   let top = Math.max(...scores.map((x) => x.score))
