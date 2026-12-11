@@ -1,5 +1,6 @@
 const {describe, it, test} = require('node:test')
 const assert = require('node:assert/strict')
+const fs = require('fs')
 const path = require('path')
 const sgf = require('..')
 const iconv = require('../src/iconv-lite')
@@ -269,6 +270,57 @@ describe('Korean with a few other characters in it', () => {
     assert.equal(root.data.C[0], comment)
     assert.equal(root.data.PB[0], '신진서')
   })
+})
+
+describe('reads real game records in their encoding', () => {
+  // sgf/encoding/real/<encoding>/ holds excerpts of game records found in the
+  // wild (see the README there). Each has to parse as it does when the
+  // encoding of its directory is given.
+  //
+  // The files listed here are misread. The list only ever gets shorter: take
+  // a name out when a change gets that file right, and treat a file that
+  // newly needs to go in as a regression.
+  let misread = {
+    // Nine hanja among 23 hangul: taken for GB 18030.
+    'euc-kr': ['cyberoro-200711_071107-younggu.sgf'],
+    // An all-caps name, the same bytes as four hangul syllables.
+    'windows-1251': [
+      'dgs-dgs-1032777.sgf',
+      'dgs-dgs-1075777.sgf',
+      'dgs-dgs-1247777.sgf',
+    ],
+  }
+  let root = path.resolve(__dirname, 'sgf/encoding/real')
+  let encodings = fs
+    .readdirSync(root)
+    .filter((name) => fs.statSync(path.join(root, name)).isDirectory())
+
+  it('has files for every encoding with known misreadings', () => {
+    for (let encoding in misread) assert.ok(encodings.includes(encoding))
+  })
+
+  for (let encoding of encodings) {
+    it(encoding, () => {
+      let files = fs
+        .readdirSync(path.join(root, encoding))
+        .filter((name) => name.endsWith('.sgf'))
+        .sort()
+      let wrong = files.filter((name) => {
+        let buffer = fs.readFileSync(path.join(root, encoding, name))
+        let expected = sgf.parseBuffer(buffer, {encoding})
+
+        try {
+          assert.deepEqual(sgf.parseBuffer(buffer), expected)
+          return false
+        } catch (err) {
+          return true
+        }
+      })
+
+      assert.ok(files.length > 0)
+      assert.deepEqual(wrong, (misread[encoding] || []).slice().sort())
+    })
+  }
 })
 
 describe('recovers the encoding of game records without CA[]', () => {
