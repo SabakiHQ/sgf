@@ -12,16 +12,18 @@ places, results.
 
 Sources: Fox server records (from a public collection on GitHub, where most of
 them went through windows-1252 and back), Cyberoro, Sina, flygo.net, the
-Guanzipu problem collection, the Dragon Go Server, the Go Teaching Ladder, OGS,
-igo-kifu.com, Kogo's Joseki Dictionary, files attached to Sabaki issues, a few
-SGF collections on GitHub, and attachments from the Life In 19x19 forum (of
-those only the header values with non-ASCII text, and of a player's name only
-the words that have such letters).
+Guanzipu problem collection, goproblems.com, the Dragon Go Server, the Go
+Teaching Ladder, OGS, igo-kifu.com, kifudepot.net, Kogo's Joseki Dictionary,
+archived pages of the Taiwanese, Hong Kong, Japanese, Russian, Ukrainian, Polish
+and Hungarian go associations and of weiqi.ru and go.hobby.ru, files attached to
+issues of Sabaki and other SGF programs, a few SGF collections on GitHub, and
+attachments from the Life In 19x19 forum (of those only the header values with
+non-ASCII text, and of a player's name only the words that have such letters).
 
 A file is filed under the encoding its text is in, also when it declares another
 one in `CA`; several do.
 
 To add a record, put its excerpt, or the whole file if it's small, into the
 directory named after the encoding it is really in (an encoding name iconv-lite
-knows). If detection gets it wrong, that's worth fixing; the list of misread
-files in the test is for the cases that can't be told apart yet.
+knows). If detection gets it wrong, that's worth fixing; the list in
+`tests/encoding-misread.js` is for the cases that can't be told apart yet.

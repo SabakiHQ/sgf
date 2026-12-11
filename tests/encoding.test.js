@@ -5,6 +5,7 @@ const path = require('path')
 const sgf = require('..')
 const iconv = require('../src/iconv-lite')
 const corpus = require('./encoding-corpus')
+const misread = require('./encoding-misread')
 
 // Round-trip cases: take known-correct content, encode it to a legacy charset
 // with NO CA[] declaration, then parse it back (the parser has to auto-detect).
@@ -328,38 +329,17 @@ describe('reads real game records in their encoding', () => {
   // sgf/encoding/real/<encoding>/ holds excerpts of game records found in the
   // wild (see the README there). Each has to parse as it does when the
   // encoding of its directory is given, which is the one it is really in.
-  //
-  // The files listed here are misread. The list only ever gets shorter: take
-  // a name out when a change gets that file right, and treat a file that
-  // newly needs to go in as a regression.
-  let misread = {
-    // These three directories: the file declares Windows-1252, as MultiGo
-    // does whatever the text is in.
-    big5: ['l19-8965.sgf'],
-    gb18030: ['l19-8598.sgf', 'l19-8646.sgf'],
-    shift_jis: ['l19-7908.sgf', 'l19-7911.sgf', 'l19-7912.sgf', 'l19-7913.sgf'],
-    'euc-kr': [
-      // Nine hanja among 23 hangul: taken for GB 18030.
-      'cyberoro-200711_071107-younggu.sgf',
-      // Declares windows-1254.
-      'l19-6656.sgf',
-    ],
-    // A byte order mark, and a CA that says gb2312.
-    utf8: ['l19-3930.sgf', 'l19-3933.sgf'],
-    // An all-caps name, the same bytes as four hangul syllables.
-    'windows-1251': [
-      'dgs-dgs-1032777.sgf',
-      'dgs-dgs-1075777.sgf',
-      'dgs-dgs-1247777.sgf',
-    ],
-  }
+  // The exceptions are in encoding-misread.js.
   let root = path.resolve(__dirname, 'sgf/encoding/real')
+  let known = Object.values(misread).flat()
   let encodings = fs
     .readdirSync(root)
     .filter((name) => fs.statSync(path.join(root, name)).isDirectory())
 
-  it('has files for every encoding with known misreadings', () => {
-    for (let encoding in misread) assert.ok(encodings.includes(encoding))
+  it('lists only files that exist as misread', () => {
+    for (let name of known)
+      assert.ok(fs.existsSync(path.join(root, name)), name)
+    assert.equal(new Set(known).size, known.length)
   })
 
   for (let encoding of encodings) {
@@ -381,7 +361,10 @@ describe('reads real game records in their encoding', () => {
       })
 
       assert.ok(files.length > 0)
-      assert.deepEqual(wrong, (misread[encoding] || []).slice().sort())
+      assert.deepEqual(
+        wrong.map((name) => `${encoding}/${name}`),
+        known.filter((name) => name.startsWith(`${encoding}/`)).sort(),
+      )
     })
   }
 })
