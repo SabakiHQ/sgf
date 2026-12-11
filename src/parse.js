@@ -8,14 +8,15 @@ function _parseTokens(peekableTokens, parentId, options) {
   let {getId, dictionary, onProgress, onNodeCreated} = options
 
   let anchor = null
-  let node, property
+  let node, identifier
 
   while (!peekableTokens.peek().done) {
-    let {type, value, row, col} = peekableTokens.peek().value
+    let {type, value, row, col, progress} = peekableTokens.peek().value
 
     if (type === 'parenthesis' && value === '(') break
     if (type === 'parenthesis' && value === ')') {
       if (node != null) onNodeCreated({node})
+      onProgress({progress})
       return anchor
     }
 
@@ -31,6 +32,8 @@ function _parseTokens(peekableTokens, parentId, options) {
         children: [],
       }
 
+      identifier = null
+
       if (dictionary != null) dictionary[node.id] = node
 
       if (lastNode != null) {
@@ -44,27 +47,18 @@ function _parseTokens(peekableTokens, parentId, options) {
     if (type === 'semicolon') {
       // Work is already done
     } else if (type === 'prop_ident') {
-      if (node != null) {
-        // Prepare new property
-
-        let identifier =
-          value === value.toUpperCase()
-            ? value
-            : value
-                .split('')
-                .filter((x) => x.toUpperCase() === x)
-                .join('')
-
-        if (identifier !== '') {
-          if (!(identifier in node.data)) node.data[identifier] = []
-          property = node.data[identifier]
-        } else {
-          property = null
-        }
-      }
+      // The property itself is created with its first value.
+      identifier =
+        value === value.toUpperCase()
+          ? value
+          : value
+              .split('')
+              .filter((x) => x.toUpperCase() === x)
+              .join('')
     } else if (type === 'c_value_type') {
-      if (property != null) {
-        property.push(unescapeString(value.slice(1, -1)))
+      if (identifier != null && identifier !== '') {
+        if (!(identifier in node.data)) node.data[identifier] = []
+        node.data[identifier].push(unescapeString(value.slice(1, -1)))
       }
     } else if (type === 'invalid') {
       throw new Error(`Unexpected token at ${row + 1}:${col + 1}`)
@@ -128,6 +122,8 @@ exports.parseTokens = function (
     onProgress,
     onNodeCreated,
   })
+
+  if (node == null) return []
 
   return node.id == null ? node.children : [node]
 }

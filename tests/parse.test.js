@@ -141,6 +141,111 @@ test('should be able to correctly parse a game that misses initial ;', () => {
   assert.deepEqual(trees2, trees3)
 })
 
+test('should report progress for every game tree and variation', () => {
+  let progress = []
+  let onProgress = (evt) => progress.push(evt.progress)
+
+  // No variations: nothing used to be reported at all.
+  sgf.parse('(;B[aa];W[bb])(;B[cc])(;B[dd])', {onProgress})
+
+  assert.equal(progress.length, 3)
+  assert.ok(progress.every((x, i) => i === 0 || x > progress[i - 1]))
+  assert.ok(progress[0] > 0)
+  assert.equal(progress[2], 1)
+
+  progress = []
+  sgf.parse('(;B[aa](;W[bb])(;W[cc]))', {onProgress})
+
+  assert.equal(progress.length, 3)
+  assert.equal(progress[2], 1)
+})
+
+test('should fill the dictionary and use getId', () => {
+  let dictionary = {}
+  let id = 10
+  let [root] = sgf.parse('(;B[aa];W[bb](;B[cc])(;B[dd]))', {
+    dictionary,
+    getId: () => `n${id++}`,
+  })
+
+  assert.deepEqual(Object.keys(dictionary), ['n10', 'n11', 'n12', 'n13'])
+  assert.equal(dictionary.n10, root)
+  assert.equal(dictionary.n11, root.children[0])
+  assert.deepEqual(dictionary.n13.data, {B: ['dd']})
+  assert.equal(dictionary.n13.parentId, 'n11')
+  assert.equal(root.parentId, null)
+})
+
+test('should collect the values of a repeated property', () => {
+  assert.deepEqual(sgf.parse('(;AB[aa]AW[bb]AB[cc][dd])')[0].data, {
+    AB: ['aa', 'cc', 'dd'],
+    AW: ['bb'],
+  })
+})
+
+test('should unescape property values', () => {
+  assert.deepEqual(sgf.parse('(;C[a\\]b\\\\c\\\nd])')[0].data, {
+    C: ['a]b\\cd'],
+  })
+})
+
+test('should throw on unexpected tokens with their position', () => {
+  assert.throws(() => sgf.parse('(;B[aa]\n ;W[bb] 1)'), {
+    message: 'Unexpected token at 2:9',
+  })
+  assert.throws(() => sgf.parse('(;C[never closed'), {
+    message: 'Unexpected token at 1:4',
+  })
+})
+
+test('should use the given encoding for buffers', () => {
+  let buffer = Buffer.from([0x28, 0x3b, 0x43, 0x5b, 0xe9, 0x5d, 0x29])
+
+  for (let [encoding, text] of [
+    ['latin1', 'é'],
+    ['koi8-r', 'И'],
+  ]) {
+    assert.deepEqual(sgf.parseBuffer(buffer, {encoding})[0].data, {C: [text]})
+    assert.equal(sgf.tokenizeBuffer(buffer, {encoding})[3].value, `[${text}]`)
+  }
+})
+
+test('should read UTF-8 without a CA property as UTF-8', () => {
+  // Two bytes are too little for any statistics, but they are valid UTF-8.
+  let buffer = Buffer.from('(;PB[é])')
+
+  assert.deepEqual(sgf.parseBuffer(buffer)[0].data, {PB: ['é']})
+})
+
+test('should not throw on a closing parenthesis without a game', () => {
+  assert.deepEqual(sgf.parse(')'), [])
+  assert.deepEqual(sgf.parse(')(;B[aa])'), [])
+})
+
+test('should ignore a value without a property identifier', () => {
+  // It used to be added to the last property of the previous node.
+  assert.deepEqual(
+    getJSON(sgf.parse('(;B[aa];[bb]C[cc])')[0]),
+    getJSON({
+      data: {B: ['aa']},
+      children: [{data: {C: ['cc']}, children: []}],
+    }),
+  )
+})
+
+test('should ignore a property identifier without a value', () => {
+  // SGF has no properties without values; `B[]` is a pass, `B` is nothing.
+  assert.deepEqual(
+    getJSON(sgf.parse('(;B;W[aa]KO;AB)')[0]),
+    getJSON({
+      data: {},
+      children: [{data: {W: ['aa']}, children: [{data: {}, children: []}]}],
+    }),
+  )
+
+  assert.deepEqual(sgf.parse('(;B[]KO[])')[0].data, {B: [''], KO: ['']})
+})
+
 test('should ignore empty variations', () => {
   assert.deepEqual(
     getJSON(sgf.parse('(;B[hh]()(;W[ii])()(;W[hi]C[h]))')[0]),

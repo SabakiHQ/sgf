@@ -38,7 +38,7 @@ const _tokenize = createTokenizer({
 
 exports.tokenizeIter = function* (contents) {
   for (let token of _tokenize(contents)) {
-    token.progress = token.pos / (contents.length - 1)
+    token.progress = token.pos / Math.max(contents.length - 1, 1)
     delete token.length
 
     yield token

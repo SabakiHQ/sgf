@@ -8,7 +8,7 @@ exports.unescapeString = function (input) {
   let result = []
   let inBackslash = false
 
-  input = input.replace(/\r/g, '')
+  input = input.replace(/\r\n|\n\r|\r/g, '\n')
 
   for (let i = 0; i < input.length; i++) {
     if (!inBackslash) {
@@ -25,6 +25,8 @@ exports.unescapeString = function (input) {
 }
 
 exports.parseDates = function (input) {
+  input = input.trim()
+
   if (
     !input.match(
       /^(\d{4}(-\d{1,2}(-\d{1,2})?)?(\s*,\s*(\d{4}|(\d{4}-)?\d{1,2}(-\d{1,2})?))*)?$/,

@@ -360,3 +360,10 @@ test('should return invalid tokens', () => {
     },
   ])
 })
+
+test('should not divide by zero for a single character', () => {
+  assert.deepEqual(
+    tokenize(';').map((token) => token.progress),
+    [0],
+  )
+})
