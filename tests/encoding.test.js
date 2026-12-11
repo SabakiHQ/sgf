@@ -328,8 +328,9 @@ describe('Korean with a few other characters in it', () => {
 describe('reads real game records in their encoding', () => {
   // sgf/encoding/real/<encoding>/ holds excerpts of game records found in the
   // wild (see the README there). Each has to parse as it does when the
-  // encoding of its directory is given, which is the one it is really in.
-  // The exceptions are in encoding-misread.js.
+  // encoding of its directory is given: the one it declares in CA, whatever
+  // its text looks like, or else the one it is really in. The exceptions are
+  // in encoding-misread.js.
   let root = path.resolve(__dirname, 'sgf/encoding/real')
   let known = Object.values(misread).flat()
   let encodings = fs

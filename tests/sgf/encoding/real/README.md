@@ -20,8 +20,11 @@ issues of Sabaki and other SGF programs, a few SGF collections on GitHub, and
 attachments from the Life In 19x19 forum (of those only the header values with
 non-ASCII text, and of a player's name only the words that have such letters).
 
-A file is filed under the encoding its text is in, also when it declares another
-one in `CA`; several do.
+A file that declares an encoding in `CA` is filed under that encoding, also when
+its text is in another one: a declaration is obeyed. 38 of these files are like
+that, most of them written by MultiGo, which puts the name of the system's code
+page on any text. A file without `CA` is filed under the encoding its text is
+in.
 
 To add a record, put its excerpt, or the whole file if it's small, into the
 directory named after the encoding it is really in (an encoding name iconv-lite
