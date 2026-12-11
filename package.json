@@ -34,7 +34,7 @@
     "doken": "^1.0.0"
   },
   "devDependencies": {
-    "prettier": "3.9.6"
+    "prettier": "3.10.2"
   },
   "optionalDependencies": {
     "iconv-lite": "0.7.x",
