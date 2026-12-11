@@ -286,14 +286,25 @@ describe('Korean with a few other characters in it', () => {
 describe('reads real game records in their encoding', () => {
   // sgf/encoding/real/<encoding>/ holds excerpts of game records found in the
   // wild (see the README there). Each has to parse as it does when the
-  // encoding of its directory is given.
+  // encoding of its directory is given, which is the one it is really in.
   //
   // The files listed here are misread. The list only ever gets shorter: take
   // a name out when a change gets that file right, and treat a file that
   // newly needs to go in as a regression.
   let misread = {
-    // Nine hanja among 23 hangul: taken for GB 18030.
-    'euc-kr': ['cyberoro-200711_071107-younggu.sgf'],
+    // These three directories: the file declares Windows-1252, as MultiGo
+    // does whatever the text is in.
+    big5: ['l19-8965.sgf'],
+    gb18030: ['l19-8598.sgf', 'l19-8646.sgf'],
+    shift_jis: ['l19-7908.sgf', 'l19-7911.sgf', 'l19-7912.sgf', 'l19-7913.sgf'],
+    'euc-kr': [
+      // Nine hanja among 23 hangul: taken for GB 18030.
+      'cyberoro-200711_071107-younggu.sgf',
+      // Declares windows-1254.
+      'l19-6656.sgf',
+    ],
+    // A byte order mark, and a CA that says gb2312.
+    utf8: ['l19-3930.sgf', 'l19-3933.sgf'],
     // An all-caps name, the same bytes as four hangul syllables.
     'windows-1251': [
       'dgs-dgs-1032777.sgf',
