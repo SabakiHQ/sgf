@@ -166,8 +166,9 @@ without any kana, usually read as Chinese), so pass `encoding` if you know it.
 Automatic encoding detection is only possible if optional dependencies are
 installed, otherwise UTF-8 will be used.
 
-The whole buffer is decoded with that one encoding. In a collection whose games
-declare different `CA` values only the first one counts.
+In a collection whose games declare different `CA` values, each game is decoded
+with its own. Games without one are decoded with the first one. If `encoding` is
+set, it applies to the whole buffer.
 
 #### `sgf.tokenizeBuffer(buffer[, options])`
 

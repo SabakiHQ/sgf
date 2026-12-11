@@ -74,6 +74,87 @@ test('a declared CA[] takes precedence over auto-detection', () => {
   assert.equal(sgf.parseBuffer(buffer)[0].data.PB[0], '신진서')
 })
 
+describe('decodes each game of a collection by its own CA[]', () => {
+  // Games are pairs of a charset and the text of the game.
+  let encode = (games) =>
+    Buffer.concat(games.map(([charset, text]) => iconv.encode(text, charset)))
+  let join = (games) => games.map(([_, text]) => text).join('')
+
+  // In Shift-JIS, GBK and Big5 the first three characters have `[`, `\` and `]`
+  // as their second byte.
+  let texts = {
+    'ISO-8859-1': 'café',
+    'UTF-8': '日本棋',
+    Shift_JIS: 'ー表評棋',
+    'EUC-JP': '囲碁戦',
+    GBK: '朳誠註棋',
+    Big5: '加功設棋',
+    'EUC-KR': '바둑판',
+    'KOI8-R': 'Шикшин',
+  }
+
+  let layouts = {
+    first: (charset, text) =>
+      `(;CA [${charset}]${text}(;B[aa])(;W[bb]${text}))\n`,
+    last: (charset, text) =>
+      `(;C[CA[GBK\\]]${text}CA[${charset}](;B[aa])(;W[bb]${text}))\n`,
+  }
+
+  for (let [position, layout] of Object.entries(layouts)) {
+    it(`with CA[] as the ${position} property`, () => {
+      let games = Object.entries(texts).map(([charset, text]) => {
+        let comments = [...text].map((x) => `C[${x}\\]\\${x})${x}]`)
+        return [charset, layout(charset, comments.join(''))]
+      })
+
+      for (let first of games) {
+        for (let second of games.filter((x) => x !== first)) {
+          let collection = [first, second, first]
+
+          assert.deepEqual(
+            sgf.parseBuffer(encode(collection)),
+            sgf.parse(join(collection)),
+            `${first[0]} and ${second[0]}`,
+          )
+        }
+      }
+
+      assert.deepEqual(
+        sgf.tokenizeBuffer(encode(games)),
+        sgf.tokenize(join(games)),
+      )
+    })
+  }
+
+  it('or by the first one if it has none', () => {
+    let collection = [
+      ['UTF-8', '(;C[日本])'],
+      ['UTF-8', '(;CA[UTF-8]C[日本])'],
+      ['UTF-8', '(;C[日本])'],
+      ['Shift_JIS', '(;CA[Shift_JIS]C[日本])'],
+      ['UTF-8', '(;C[日本];CA[Shift_JIS])'],
+      ['UTF-8', '(;CA[unknown]C[日本])'],
+      ['UTF-8', '(;CA[UTF-16]C[日本])'],
+    ]
+
+    assert.deepEqual(
+      sgf.parseBuffer(encode(collection)),
+      sgf.parse(join(collection)),
+    )
+  })
+
+  it('unless there is a byte order mark or a given encoding', () => {
+    let text = '(;CA[UTF-8]C[日本])(;CA[Shift_JIS]C[日本])'
+    let trees = sgf.parse(text)
+
+    assert.deepEqual(sgf.parseBuffer(Buffer.from('\ufeff' + text)), trees)
+    assert.deepEqual(
+      sgf.parseBuffer(Buffer.from(text), {encoding: 'utf8'}),
+      trees,
+    )
+  })
+})
+
 test('recovers a real Nihon Ki-in Shift-JIS file (Sabaki #1029)', () => {
   // No CA[], Shift-JIS, and too short for jschardet -- the case that used to
   // throw "Encoding not recognized: 'null'".

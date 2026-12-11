@@ -1,5 +1,6 @@
 const {createTokenizer, regexRule} = require('doken')
 const iconv = require('./iconv-lite')
+const {decodeGames} = require('./decode')
 const {guessEncoding} = require('./encoding')
 const {unescapeString} = require('./helper')
 
@@ -57,9 +58,11 @@ function detectEncoding(buffer) {
 }
 
 exports.tokenizeBufferIter = function* (buffer, {encoding = null} = {}) {
-  if (encoding == null) encoding = detectEncoding(buffer)
-
-  yield* exports.tokenizeIter(iconv.decode(buffer, encoding))
+  yield* exports.tokenizeIter(
+    encoding != null
+      ? iconv.decode(buffer, encoding)
+      : decodeGames(buffer, detectEncoding(buffer)),
+  )
 }
 
 exports.tokenize = (contents) => [...exports.tokenizeIter(contents)]
