@@ -69,12 +69,12 @@ function findGameEnd(buffer, start, encoding, declaration = null) {
 // Games that don't declare a charset are decoded with the given encoding.
 exports.decodeGames = function (buffer, defaultEncoding) {
   let declarations = findDeclarations(buffer)
-  let charsets = new Set(declarations.map(({charset}) => charset))
 
   // A byte order mark is about the buffer as a whole.
   let hasBom = buffer[0] === 0xef && buffer[1] === 0xbb && buffer[2] === 0xbf
 
-  if (hasBom || charsets.size <= 1) return iconv.decode(buffer, defaultEncoding)
+  if (hasBom || declarations.every(({charset}) => charset === defaultEncoding))
+    return iconv.decode(buffer, defaultEncoding)
 
   // A bracket is a single byte here, so whatever says UTF-16 is wrong.
   declarations = declarations.filter(

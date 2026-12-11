@@ -106,6 +106,14 @@ test('a declared CA[] takes precedence over auto-detection', () => {
   assert.equal(sgf.parseBuffer(buffer)[0].data.PB[0], '신진서')
 })
 
+test('finds a declared CA[] after a character that ends in a backslash', () => {
+  // The second byte of 功 is a backslash in Big5.
+  let text = '(;GM[1]PB[Hsu Hao-hung 許皓鋐]C[成功]CA[Big5];B[pd])'
+  let buffer = iconv.encode(text, 'big5')
+
+  assert.deepEqual(sgf.parseBuffer(buffer), sgf.parse(text))
+})
+
 describe('decodes each game of a collection by its own CA[]', () => {
   // Games are pairs of a charset and the text of the game.
   let encode = (games) =>
