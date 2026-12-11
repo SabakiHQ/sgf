@@ -175,6 +175,102 @@ test('does not throw when no encoding can be determined', () => {
   assert.doesNotThrow(() => sgf.parseBuffer(buffer))
 })
 
+describe('UTF-8 that went through windows-1252 and back', () => {
+  // Seen in the wild in a large public collection of Fox server records: the
+  // five bytes windows-1252 doesn't define have turned into question marks.
+  // Those characters are lost, but everything around them has to survive.
+  let damage = (text) =>
+    Buffer.from(text, 'utf8').map((b) =>
+      [0x81, 0x8d, 0x8f, 0x90, 0x9d].includes(b) ? 0x3f : b,
+    )
+
+  it('is still read as UTF-8', () => {
+    let buffer = damage(
+      '(;GM[1]FF[4]SZ[19]GN[第25届三星杯]PB[柯洁]PW[申真谞]BR[九段]WR[九段]KM[6.5];B[pd];W[dp])',
+    )
+    let root = sgf.parseBuffer(buffer)[0]
+
+    assert.equal(root.data.PW[0], '申真谞')
+    assert.equal(root.data.GN[0], '第25届三星\ufffd?\ufffd')
+    assert.equal(root.data.PB[0], '柯\ufffd?')
+    assert.equal(root.data.BR[0], '\ufffd?段')
+    assert.equal(root.data.KM[0], '6.5')
+    assert.equal(root.children[0].children[0].data.W[0], 'dp')
+  })
+
+  it("doesn't let a value run into the next one", () => {
+    // Read as Shift_JIS, the last byte of 胜 takes the bracket after it for
+    // its second byte, and the value never ends.
+    let buffer = damage(
+      '(;GM[1]FF[4]SZ[19]PB[猎豹围棋]PW[白旋风]BR[九段]WR[九段]KM[0];B[pd]C[黑中盘胜])',
+    )
+    let root = sgf.parseBuffer(buffer)[0]
+
+    assert.deepEqual(Object.keys(root.data), [
+      'GM',
+      'FF',
+      'SZ',
+      'PB',
+      'PW',
+      'BR',
+      'WR',
+      'KM',
+    ])
+    assert.equal(root.data.PW[0], '白旋风')
+    assert.equal(root.children[0].data.C[0], '黑中盘胜')
+  })
+
+  it('goes for a surrogate pair written as two characters too', () => {
+    // What Java writes for anything outside the basic plane. Not valid UTF-8,
+    // but the rest of the file is.
+    let buffer = Buffer.concat([
+      Buffer.from('(;GM[1]FF[4]PB[柯洁 '),
+      Buffer.from([0xed, 0xa0, 0xbd, 0xed, 0xb8, 0x80]),
+      Buffer.from(']PW[申真谞];B[pd])'),
+    ])
+    let root = sgf.parseBuffer(buffer)[0]
+
+    assert.ok(root.data.PB[0].startsWith('柯洁 '))
+    assert.equal(root.data.PW[0], '申真谞')
+  })
+
+  it("isn't seen in a question mark after an accented letter", () => {
+    let buffer = Buffer.from(
+      '(;GM[1]FF[4]PB[Schmidt]PW[Weber]C[Ist das gro\xdf?];B[pd])',
+      'latin1',
+    )
+
+    assert.equal(sgf.parseBuffer(buffer)[0].data.C[0], 'Ist das groß?')
+  })
+})
+
+describe('Korean with a few other characters in it', () => {
+  it('is recognized with a hanja next to a name', () => {
+    // 23 hangul and one hanja: all of it is everyday Chinese in GB 2312.
+    let text =
+      '(;GM[1]FF[4]SZ[19]TE[2024 레전드리그 4라운드]PB[최규병 9단]PW[이상훈(大) 9단]RE[흑 불계승];B[pd];W[dp])'
+    let root = sgf.parseBuffer(iconv.encode(text, 'euc-kr'))[0]
+
+    assert.equal(root.data.PW[0], '이상훈(大) 9단')
+    assert.equal(root.data.TE[0], '2024 레전드리그 4라운드')
+  })
+
+  it('is recognized in a long commentary with a misspelt syllable', () => {
+    // 됬 isn't in KS X 1001, only in the cp949 extension. One of them is
+    // enough for jschardet to rule Korean out.
+    let comment =
+      '흑이 우상귀에서 실리를 차지하고 백은 중앙에 두터움을 쌓았습니다. ' +
+      '좌변 접전에서 백이 주도권을 잡았지만 흑도 침착하게 받아서 형세는 팽팽합니다. ' +
+      '하변 패싸움이 승부처가 됬고 흑이 팻감 부족으로 물러나면서 백이 조금 앞서게 되었습니다. ' +
+      '끝내기에서 백이 정확하게 마무리하여 반집 차이로 이겼습니다.'
+    let text = `(;GM[1]FF[4]SZ[19]PB[신진서]PW[박정환]C[${comment}];B[pd];W[dp])`
+    let root = sgf.parseBuffer(iconv.encode(text, 'cp949'))[0]
+
+    assert.equal(root.data.C[0], comment)
+    assert.equal(root.data.PB[0], '신진서')
+  })
+})
+
 describe('recovers the encoding of game records without CA[]', () => {
   // How many records are read back correctly, out of every name in the corpus
   // paired with another one: with the names alone, with an event, and with an

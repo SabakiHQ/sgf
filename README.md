@@ -158,13 +158,14 @@ will return an array.
 A generator function that yields SGF tokens as in
 [`sgf.tokenizeIter()`](#sgftokenizeitercontents). If `encoding` isn't set, we
 will automatically choose an encoding: the one a `CA` property declares,
-otherwise UTF-8 if the bytes are valid UTF-8, otherwise the best fit among
-Shift-JIS, GB 18030, Big5, EUC-JP, EUC-KR, windows-1251, KOI8-R, windows-1252
-and windows-1250. That last step is a guess. It's right for most game records,
-but text that is valid in two of them can go either way (two names in EUC-JP,
-without any kana, usually read as Chinese), so pass `encoding` if you know it.
-Automatic encoding detection is only possible if optional dependencies are
-installed, otherwise UTF-8 will be used.
+otherwise UTF-8 if the bytes are valid UTF-8 or would be but for a few damaged
+characters, otherwise the best fit among Shift-JIS, GB 18030, Big5, EUC-JP,
+EUC-KR, windows-1251, KOI8-R, windows-1252 and windows-1250. That last step is a
+guess. It's right for most game records, but text that is valid in two of them
+can go either way (two names in EUC-JP, without any kana, usually read as
+Chinese), so pass `encoding` if you know it. Automatic encoding detection is
+only possible if optional dependencies are installed, otherwise UTF-8 will be
+used.
 
 In a collection whose games declare different `CA` values, each game is decoded
 with its own. Games without one are decoded with the first one. If `encoding` is

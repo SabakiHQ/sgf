@@ -9,6 +9,7 @@ const jschardet = require('./jschardet')
 
 const jschardetConfidenceThreshold = 0.85
 const sampleSize = 10000
+const tieMargin = 0.05
 
 const weights = {
   common: 1,
@@ -229,12 +230,13 @@ function scoreMultiByte(buffer, read) {
   if (characters < asciiLetters / 2) score -= 1
 
   // Hangul and nothing else is what Korean looks like, and what Chinese or
-  // Japanese only look like by accident.
-  if (
-    read === readers['euc-kr'] &&
-    Object.keys(counts).every((kind) => kind === 'common' || kind === 'symbol')
-  )
-    score += 0.1
+  // Japanese only look like by accident. A long text may have the odd hanja
+  // or damaged byte in it.
+  if (read === readers['euc-kr']) {
+    let other = characters - (counts.common || 0) - (counts.symbol || 0)
+
+    if (other <= characters / 100) score += 0.1
+  }
 
   return score
 }
@@ -369,9 +371,52 @@ function isValidUtf8(buffer) {
   }
 }
 
+// Whether the bytes have the structure of UTF-8, counting a `?` where a
+// continuation byte should be: UTF-8 that went through windows-1252 and back
+// has one in place of each of the five bytes that encoding doesn't define.
+// Most characters have to be intact.
+function isDamagedUtf8(buffer) {
+  let intact = 0
+  let damaged = 0
+
+  for (let i = 0; i < buffer.length;) {
+    let b = buffer[i]
+
+    if (b < 0x80) {
+      i++
+      continue
+    }
+
+    let length = between(b, 0xc2, 0xdf)
+      ? 2
+      : between(b, 0xe0, 0xef)
+        ? 3
+        : between(b, 0xf0, 0xf4)
+          ? 4
+          : 0
+    let replaced = 0
+
+    if (length === 0) return false
+
+    for (let k = 1; k < length; k++) {
+      let t = buffer[i + k]
+
+      if (t === 0x3f) replaced++
+      else if (t == null || (t & 0xc0) !== 0x80) return false
+    }
+
+    if (replaced > 0) damaged++
+    else intact++
+
+    i += length
+  }
+
+  return intact > damaged
+}
+
 exports.guessEncoding = function (buffer) {
   // UTF-8 is self-validating: valid UTF-8 bytes are almost never anything else.
-  if (isValidUtf8(buffer)) return 'utf8'
+  if (isValidUtf8(buffer) || isDamagedUtf8(buffer)) return 'utf8'
 
   let detected = jschardet.detect(buffer)
   let known =
@@ -388,8 +433,8 @@ exports.guessEncoding = function (buffer) {
     .filter((x) => x.score != null)
 
   let top = Math.max(...scores.map((x) => x.score))
-  let tied = scores.filter((x) => x.score > top - 1e-9)
-  let best = tied[0]
+  let tied = scores.filter((x) => x.score > top - tieMargin)
+  let best = scores.find((x) => x.score > top - 1e-9)
 
   // For the candidates above, jschardet's verdict on a short file is often
   // confidently wrong; for the encodings only it knows, it's all there is.
@@ -407,9 +452,10 @@ exports.guessEncoding = function (buffer) {
     return detected.encoding
 
   if (tied.length > 1) {
-    // The same bytes, equally plausible in several encodings (kanji-only
-    // EUC-JP is valid GB 2312, for one). Only statistics can tell these
-    // apart, so let jschardet decide if it clearly prefers one of them.
+    // The same bytes, about equally plausible in several encodings (kanji-only
+    // EUC-JP is valid GB 2312, and so is Korean with a hanja in it). Only
+    // statistics can tell these apart, so let jschardet decide if it clearly
+    // prefers one of them.
     let guesses =
       jschardet.detectAll != null ? jschardet.detectAll(buffer) : [detected]
     let confidence = ({encoding}) =>
