@@ -4,6 +4,7 @@ const fs = require('fs')
 const path = require('path')
 const sgf = require('..')
 const iconv = require('../src/iconv-lite')
+const jschardet = require('../src/jschardet')
 const corpus = require('./encoding-corpus')
 const misread = require('./encoding-misread')
 
@@ -52,6 +53,23 @@ const roundtrip = [
     },
   },
   {
+    // jschardet knows these two; none of the candidates scored here does.
+    name: 'Greek, windows-1253, no CA',
+    encoding: 'windows-1253',
+    sgf: '(;GM[1]FF[4]EV[Πρωτάθλημα Ελλάδας]PB[Γιώργος Παπαδόπουλος]PW[Νίκος Αντωνίου]C[Το μαύρο κερδίζει με εγκατάλειψη.];B[pd])',
+    expect: {
+      EV: 'Πρωτάθλημα Ελλάδας',
+      PB: 'Γιώργος Παπαδόπουλος',
+      C: 'Το μαύρο κερδίζει με εγκατάλειψη.',
+    },
+  },
+  {
+    name: 'Hebrew, windows-1255, no CA',
+    encoding: 'windows-1255',
+    sgf: '(;GM[1]FF[4]EV[אליפות ישראל]PB[דוד כהן]PW[יוסי לוי]C[השחור מנצח בפרישה.];B[pd])',
+    expect: {EV: 'אליפות ישראל', PB: 'דוד כהן', C: 'השחור מנצח בפרישה.'},
+  },
+  {
     name: 'UTF-8 with CJK, no CA',
     encoding: 'utf8',
     sgf: '(;GM[1]FF[4]PB[申真谞]PW[井山裕太]C[테스트 комментарий];B[pd])',
@@ -69,6 +87,18 @@ for (let testCase of roundtrip) {
     }
   })
 }
+
+test('reads UTF-16 with a byte order mark', () => {
+  let text = '(;GM[1]FF[4]PB[井山裕太]PW[신진서]C[Ελληνικά];B[pd])'
+
+  for (let encoding of ['utf-16le', 'utf-16be']) {
+    let buffer = iconv.encode(text, encoding, {addBOM: true})
+    let data = sgf.parseBuffer(buffer)[0].data
+
+    assert.equal(data.PB[0], '井山裕太', encoding)
+    assert.equal(data.C[0], 'Ελληνικά', encoding)
+  }
+})
 
 test('a declared CA[] takes precedence over auto-detection', () => {
   // The bytes are EUC-KR, and CA says so, even though nothing else marks it.
@@ -177,6 +207,14 @@ test('does not throw when no encoding can be determined', () => {
   assert.doesNotThrow(() => sgf.parseBuffer(buffer))
 })
 
+test('falls back to windows-1252 when nothing fits', () => {
+  // 0x90 on its own is no character in any of the candidates, and windows-1252
+  // has none for it either, where latin1 would have a control character.
+  let buffer = Buffer.from('(;C[a \x90 b])', 'latin1')
+
+  assert.equal(sgf.parseBuffer(buffer)[0].data.C[0], 'a \ufffd b')
+})
+
 describe('UTF-8 that went through windows-1252 and back', () => {
   // Seen in the wild in a large public collection of Fox server records: the
   // five bytes windows-1252 doesn't define have turned into question marks.
@@ -279,6 +317,14 @@ describe('a few non-ASCII characters in text that is otherwise ASCII', () => {
     }
   })
 
+  it('reads letters next to kanji as Shift_JIS', () => {
+    // As windows-1252 this is one word in which the accented letters
+    // outnumber the others.
+    let data = parse('(;GM[1]FF[4]EV[AlphaGo対柯潔])', 'shift_jis')
+
+    assert.equal(data.EV[0], 'AlphaGo対柯潔')
+  })
+
   it('reads inverted question marks as Spanish, not Polish', () => {
     let comment = '¿Dónde juegas ahora? ¡Aquí! El niño tiene razón.'
 
@@ -307,6 +353,19 @@ describe('Korean with a few other characters in it', () => {
 
     assert.equal(root.data.PW[0], '이상훈(大) 9단')
     assert.equal(root.data.TE[0], '2024 레전드리그 4라운드')
+  })
+
+  it('is recognized after an escaped bracket', () => {
+    // Chat as servers record it: the text comes after the rank.
+    let comment =
+      'kim [9d\\]: 안녕하세요, 잘 부탁드립니다. 좋은 대국이었습니다.'
+    let text = `(;GM[1]FF[4]PB[kim]PW[lee];B[pd]C[${comment}])`
+    let root = sgf.parseBuffer(iconv.encode(text, 'euc-kr'))[0]
+
+    assert.equal(
+      root.children[0].data.C[0],
+      'kim [9d]: 안녕하세요, 잘 부탁드립니다. 좋은 대국이었습니다.',
+    )
   })
 
   it('is recognized in a long commentary with a misspelt syllable', () => {
@@ -430,6 +489,28 @@ describe('recovers the encoding of game records without CA[]', () => {
       })
     }
   }
+})
+
+test('bases the guess on the start of a large file', () => {
+  let comment = '黑棋在右上角占据实地，白棋选择在中央构筑厚势。'.repeat(40)
+  let game = `(;GM[1]FF[4]PB[柯洁]PW[申真谞];B[pd]C[${comment}])`
+  let buffer = iconv.encode(game.repeat(300), 'gbk')
+  let seen = []
+  let detectAll = jschardet.detectAll
+
+  jschardet.detectAll = (sample, ...args) => {
+    seen.push(sample.length)
+    return detectAll(sample, ...args)
+  }
+
+  try {
+    assert.equal(sgf.parseBuffer(buffer)[0].data.PB[0], '柯洁')
+  } finally {
+    jschardet.detectAll = detectAll
+  }
+
+  assert.ok(seen.length > 0)
+  assert.ok(seen.every((length) => length < buffer.length / 10))
 })
 
 test('guesses an encoding for any bytes', () => {

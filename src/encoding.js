@@ -8,15 +8,15 @@ const jschardet = require('./jschardet')
 // characters in?
 
 const jschardetConfidenceThreshold = 0.85
-const sampleSize = 10000
+const sampleSize = 20000
 const tieMargin = 0.05
 
+// What a character of each kind says for the encoding it was read in.
 const weights = {
   common: 1,
   kana: 1,
   uncommon: 0.5,
   symbol: 0.1,
-  halfwidth: -0.5,
   rare: -1,
   invalid: -3,
 }
@@ -33,7 +33,8 @@ const readers = {
     let b = bytes[i]
     let t = bytes[i + 1]
 
-    if (between(b, 0xa1, 0xdf)) return [1, 'halfwidth']
+    // Half-width katakana
+    if (between(b, 0xa1, 0xdf)) return [1, 'rare']
     if (!between(b, 0x81, 0x9f) && !between(b, 0xe0, 0xfc))
       return [1, 'invalid']
     if (t == null || !(between(t, 0x40, 0x7e) || between(t, 0x80, 0xfc)))
@@ -58,8 +59,7 @@ const readers = {
     let b = bytes[i]
     let t = bytes[i + 1]
 
-    if (b === 0x8e)
-      return between(t, 0xa1, 0xdf) ? [2, 'halfwidth'] : [1, 'invalid']
+    if (b === 0x8e) return between(t, 0xa1, 0xdf) ? [2, 'rare'] : [1, 'invalid']
     if (b === 0x8f) {
       return between(t, 0xa1, 0xfe) && between(bytes[i + 2], 0xa1, 0xfe)
         ? [3, 'rare']
@@ -155,7 +155,6 @@ const readers = {
 function scanValues(buffer, read) {
   let counts = {}
   let ranges = []
-  let characters = 0
   let pending = null
   let start = -1
   let i = 0
@@ -171,8 +170,7 @@ function scanValues(buffer, read) {
     start = -1
   }
 
-  // More text than this doesn't change the picture, it only takes time.
-  while (i < buffer.length && characters < sampleSize) {
+  while (i < buffer.length) {
     let b = buffer[i]
 
     if (start < 0) {
@@ -191,7 +189,6 @@ function scanValues(buffer, read) {
       let [length, kind] = read(buffer, i)
 
       pending[kind] = (pending[kind] || 0) + 1
-      characters++
       i += length
     } else {
       i++
@@ -228,7 +225,7 @@ function scoreMultiByte(buffer, read, western) {
   // among many Latin letters are more likely accented letters or punctuation
   // taken for lead bytes, as long as the bytes make sense read that way.
   if (characters < asciiLetters / 2 && western != null && western >= 0)
-    return score - 1
+    score -= 1
 
   // Hangul and nothing else is what Korean looks like, and what Chinese or
   // Japanese only look like by accident. A long text may have the odd hanja
@@ -252,8 +249,7 @@ function scoreWords(buffer, classify, isPlausible, kindOf = () => 'rare') {
 
   for (let [start, end] of ranges) {
     for (let i = start; i < end;) {
-      let word = {letters: 0, ascii: 0, longestRun: 0, inverted: false}
-      let run = 0
+      let word = {letters: 0, ascii: 0, inverted: false}
       let previous = null
       let j = i
 
@@ -263,11 +259,9 @@ function scoreWords(buffer, classify, isPlausible, kindOf = () => 'rare') {
 
         if (kind != null) {
           word.letters++
-          word.longestRun = Math.max(word.longestRun, ++run)
           if (kind === 'upper' && previous === 'lower') word.inverted = true
         } else if (isAsciiLetter(b)) {
           word.ascii++
-          run = 0
           if (previous === 'lower' && b <= 0x5a) word.inverted = true
         } else {
           break
@@ -314,10 +308,9 @@ const latin = (upper, lower, unused) => (buffer) =>
         : lower.includes(b) || (b >= 0xdf && b !== 0xf7)
           ? 'lower'
           : null,
-    // Accented letters come one or two at a time, in words otherwise ASCII,
+    // Accented letters are the minority in a word that is otherwise ASCII,
     // and no capital follows a small one.
     (word) =>
-      word.longestRun <= 2 &&
       word.ascii > 0 &&
       word.letters <= Math.max(2, word.ascii) &&
       !word.inverted,
@@ -372,20 +365,12 @@ const latinEncodings = ['windows-1252', 'windows-1250']
 const normalize = (encoding) =>
   ({gb2312: 'gb18030'})[encoding.toLowerCase()] || encoding.toLowerCase()
 
-function isValidUtf8(buffer) {
-  try {
-    new TextDecoder('utf-8', {fatal: true}).decode(buffer)
-    return true
-  } catch (err) {
-    return false
-  }
-}
-
-// Whether the bytes have the structure of UTF-8, counting a `?` where a
-// continuation byte should be: UTF-8 that went through windows-1252 and back
-// has one in place of each of the five bytes that encoding doesn't define.
-// Most characters have to be intact.
-function isDamagedUtf8(buffer) {
+// UTF-8 is recognized by its structure, which other encodings almost never
+// have by accident. A `?` may stand where a continuation byte should be:
+// UTF-8 that went through windows-1252 and back has one in place of each of
+// the five bytes that encoding doesn't define. Most characters have to be
+// intact, though.
+function isUtf8(buffer) {
   let intact = 0
   let damaged = 0
 
@@ -421,21 +406,26 @@ function isDamagedUtf8(buffer) {
     i += length
   }
 
-  return intact > damaged
+  return damaged === 0 || intact > damaged
+}
+
+// The start of the buffer, up to its first `sampleSize` high bytes: more text
+// doesn't change the picture, it only takes time.
+function sample(buffer) {
+  let high = 0
+
+  for (let i = 0; i < buffer.length; i++) {
+    if (buffer[i] >= 0x80 && ++high === sampleSize)
+      return buffer.subarray(0, i + 1)
+  }
+
+  return buffer
 }
 
 exports.guessEncoding = function (buffer) {
-  // UTF-8 is self-validating: valid UTF-8 bytes are almost never anything else.
-  if (isValidUtf8(buffer) || isDamagedUtf8(buffer)) return 'utf8'
+  if (isUtf8(buffer)) return 'utf8'
 
-  let detected = jschardet.detect(buffer)
-  let known =
-    detected.encoding != null &&
-    iconv.encodingExists(detected.encoding) &&
-    normalize(detected.encoding)
-
-  // UTF-16 and UTF-32 are recognized by their byte order mark.
-  if (known && /^utf-(16|32)/.test(known)) return detected.encoding
+  buffer = sample(buffer)
 
   let western = windows1252(buffer)
   let scores = candidates
@@ -448,12 +438,23 @@ exports.guessEncoding = function (buffer) {
   let best = scores.find((x) => x.score > top - 1e-9)
 
   // For the candidates above, jschardet's verdict on a short file is often
-  // confidently wrong; for the encodings only it knows, it's all there is.
-  // Accented Latin is the exception: it takes that for all sorts of things.
+  // confidently wrong. For the encodings only it knows, it's all there is:
+  // UTF-16 with a byte order mark, Greek, Hebrew. Accented Latin is the
+  // exception, which it takes for all sorts of things.
+  let guesses =
+    jschardet.detectAll != null
+      ? jschardet.detectAll(buffer)
+      : [jschardet.detect(buffer)]
+  let detected = guesses[0]
+
   if (
-    known &&
+    detected != null &&
+    detected.encoding != null &&
     detected.confidence >= jschardetConfidenceThreshold &&
-    !candidates.some(([encoding]) => encoding === known) &&
+    iconv.encodingExists(detected.encoding) &&
+    !candidates.some(
+      ([encoding]) => encoding === normalize(detected.encoding),
+    ) &&
     !(
       best != null &&
       best.score > 0.9 &&
@@ -467,8 +468,6 @@ exports.guessEncoding = function (buffer) {
     // EUC-JP is valid GB 2312, and so is Korean with a hanja in it). Only
     // statistics can tell these apart, so let jschardet decide if it clearly
     // prefers one of them.
-    let guesses =
-      jschardet.detectAll != null ? jschardet.detectAll(buffer) : [detected]
     let confidence = ({encoding}) =>
       Math.max(
         0,
@@ -482,14 +481,6 @@ exports.guessEncoding = function (buffer) {
 
     if (confidence(ranked[0]) - confidence(ranked[1]) >= 0.1) best = ranked[0]
   }
-
-  // No text to judge by.
-  if (
-    best == null &&
-    known &&
-    detected.confidence >= jschardetConfidenceThreshold
-  )
-    return detected.encoding
 
   // Never throw: windows-1252 decodes any byte. Unlike latin1 it has the quotes
   // and dashes of Western text where that has control characters.
