@@ -480,6 +480,7 @@ exports.guessEncoding = function (buffer) {
   )
     return detected.encoding
 
-  // Never throw: latin1 maps every byte to a character.
-  return best != null && best.score > 0 ? best.encoding : 'latin1'
+  // Never throw: windows-1252 decodes any byte. Unlike latin1 it has the quotes
+  // and dashes of Western text where that has control characters.
+  return best != null && best.score > 0 ? best.encoding : 'windows-1252'
 }

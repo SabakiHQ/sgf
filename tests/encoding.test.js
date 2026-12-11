@@ -245,6 +245,17 @@ describe('UTF-8 that went through windows-1252 and back', () => {
   })
 })
 
+test('reads typographic punctuation in English text as windows-1252', () => {
+  // Quotes, dashes and ellipses pasted into a review are often the only high
+  // bytes in it. They aren't letters, so no candidate gets a score from them.
+  let comment =
+    'That’s the vital point — White’s corner is weak… “Tenuki” loses the game.'
+  let text = `(;GM[1]FF[4]PB[Black]PW[White]C[${comment}];B[pd])`
+  let root = sgf.parseBuffer(iconv.encode(text, 'windows-1252'))[0]
+
+  assert.equal(root.data.C[0], comment)
+})
+
 describe('Korean with a few other characters in it', () => {
   it('is recognized with a hanja next to a name', () => {
     // 23 hangul and one hanja: all of it is everyday Chinese in GB 2312.
