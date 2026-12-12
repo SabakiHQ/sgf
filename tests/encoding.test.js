@@ -187,6 +187,93 @@ describe('decodes each game of a collection by its own CA[]', () => {
   })
 })
 
+describe('reads real collections', () => {
+  let collections = path.resolve(__dirname, 'sgf/encoding/collections')
+  // Without the ids, which depend on where in a collection a game is.
+  let strip = (nodes) =>
+    nodes.map(({data, children}) => ({data, children: strip(children)}))
+
+  it('of games written by different programs', () => {
+    // 81 problems and games that an app shipped as one file. Seven programs
+    // put their name on them, 25 have none; 19 of the games declare UTF-8, the
+    // others nothing.
+    let games = sgf.parseFile(path.join(collections, 'gome-various.sgf'))
+    let programs = new Set(
+      games
+        .filter(({data}) => data.AP != null)
+        .map(({data}) => data.AP[0].split(':')[0]),
+    )
+
+    assert.equal(games.length, 81)
+    assert.equal(games.filter(({data}) => data.CA != null).length, 19)
+    assert.equal(programs.size, 7)
+    assert.equal(
+      games.filter(({data}) => data.PW != null && data.PW[0] === 'Weiß').length,
+      5,
+    )
+    assert.ok(!JSON.stringify(games.map(({data}) => data)).includes('\ufffd'))
+  })
+
+  it('with two declarations in one game, as the first of them', () => {
+    // A record from a public collection of professional games: whoever
+    // converted it to UTF-8 put a second CA in front of the old one.
+    let [game] = sgf.parseFile(
+      path.join(collections, 'pgd-two-declarations.sgf'),
+    )
+
+    assert.deepEqual(game.data.CA, ['UTF-8', 'gb2312'])
+    assert.equal(game.data.EV[0], '2007韩国联赛')
+    assert.equal(game.data.US[0], '棋圣道场')
+  })
+
+  it('glued together from real records, as it reads each record alone', () => {
+    // No collection was found in the wild whose games declare different
+    // charsets, so these are made from the real records that declare one.
+    let root = path.resolve(__dirname, 'sgf/encoding/real')
+    let records = []
+
+    for (let encoding of fs.readdirSync(root)) {
+      let directory = path.join(root, encoding)
+      if (!fs.statSync(directory).isDirectory()) continue
+
+      for (let name of fs.readdirSync(directory).sort()) {
+        if (!name.endsWith('.sgf')) continue
+
+        let buffer = fs.readFileSync(path.join(directory, name))
+        let declared = /\bCA\[([^[\]\\]*)\]/.exec(buffer.toString('latin1'))
+        let games = sgf.parseBuffer(buffer)
+
+        if (
+          declared != null &&
+          iconv.encodingExists(declared[1]) &&
+          buffer[0] !== 0xef &&
+          games.length === 1
+        )
+          records.push({encoding, name, buffer, games})
+      }
+    }
+
+    let encodings = new Set(records.map((record) => record.encoding))
+    let pairs = 0
+
+    for (let first of records) {
+      for (let second of records) {
+        if (first.encoding === second.encoding) continue
+
+        assert.deepEqual(
+          strip(sgf.parseBuffer(Buffer.concat([first.buffer, second.buffer]))),
+          strip([...first.games, ...second.games]),
+          `${first.encoding}/${first.name} and ${second.encoding}/${second.name}`,
+        )
+        pairs++
+      }
+    }
+
+    assert.ok(encodings.size >= 6)
+    assert.ok(pairs > 1000)
+  })
+})
+
 test('recovers a real Nihon Ki-in Shift-JIS file (Sabaki #1029)', () => {
   // No CA[], Shift-JIS, and too short for jschardet -- the case that used to
   // throw "Encoding not recognized: 'null'".
