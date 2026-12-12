@@ -1,9 +1,12 @@
 const {describe, it, test} = require('node:test')
 const assert = require('node:assert/strict')
+const fs = require('fs')
 const path = require('path')
 const sgf = require('..')
 const iconv = require('../src/iconv-lite')
+const jschardet = require('../src/jschardet')
 const corpus = require('./encoding-corpus')
+const misread = require('./encoding-misread')
 
 // Round-trip cases: take known-correct content, encode it to a legacy charset
 // with NO CA[] declaration, then parse it back (the parser has to auto-detect).
@@ -50,6 +53,23 @@ const roundtrip = [
     },
   },
   {
+    // jschardet knows these two; none of the candidates scored here does.
+    name: 'Greek, windows-1253, no CA',
+    encoding: 'windows-1253',
+    sgf: '(;GM[1]FF[4]EV[Πρωτάθλημα Ελλάδας]PB[Γιώργος Παπαδόπουλος]PW[Νίκος Αντωνίου]C[Το μαύρο κερδίζει με εγκατάλειψη.];B[pd])',
+    expect: {
+      EV: 'Πρωτάθλημα Ελλάδας',
+      PB: 'Γιώργος Παπαδόπουλος',
+      C: 'Το μαύρο κερδίζει με εγκατάλειψη.',
+    },
+  },
+  {
+    name: 'Hebrew, windows-1255, no CA',
+    encoding: 'windows-1255',
+    sgf: '(;GM[1]FF[4]EV[אליפות ישראל]PB[דוד כהן]PW[יוסי לוי]C[השחור מנצח בפרישה.];B[pd])',
+    expect: {EV: 'אליפות ישראל', PB: 'דוד כהן', C: 'השחור מנצח בפרישה.'},
+  },
+  {
     name: 'UTF-8 with CJK, no CA',
     encoding: 'utf8',
     sgf: '(;GM[1]FF[4]PB[申真谞]PW[井山裕太]C[테스트 комментарий];B[pd])',
@@ -67,6 +87,18 @@ for (let testCase of roundtrip) {
     }
   })
 }
+
+test('reads UTF-16 with a byte order mark', () => {
+  let text = '(;GM[1]FF[4]PB[井山裕太]PW[신진서]C[Ελληνικά];B[pd])'
+
+  for (let encoding of ['utf-16le', 'utf-16be']) {
+    let buffer = iconv.encode(text, encoding, {addBOM: true})
+    let data = sgf.parseBuffer(buffer)[0].data
+
+    assert.equal(data.PB[0], '井山裕太', encoding)
+    assert.equal(data.C[0], 'Ελληνικά', encoding)
+  }
+})
 
 test('a declared CA[] takes precedence over auto-detection', () => {
   // The bytes are EUC-KR, and CA says so, even though nothing else marks it.
@@ -175,6 +207,228 @@ test('does not throw when no encoding can be determined', () => {
   assert.doesNotThrow(() => sgf.parseBuffer(buffer))
 })
 
+test('falls back to windows-1252 when nothing fits', () => {
+  // 0x90 on its own is no character in any of the candidates, and windows-1252
+  // has none for it either, where latin1 would have a control character.
+  let buffer = Buffer.from('(;C[a \x90 b])', 'latin1')
+
+  assert.equal(sgf.parseBuffer(buffer)[0].data.C[0], 'a \ufffd b')
+})
+
+describe('UTF-8 that went through windows-1252 and back', () => {
+  // Seen in the wild in a large public collection of Fox server records: the
+  // five bytes windows-1252 doesn't define have turned into question marks.
+  // Those characters are lost, but everything around them has to survive.
+  let damage = (text) =>
+    Buffer.from(text, 'utf8').map((b) =>
+      [0x81, 0x8d, 0x8f, 0x90, 0x9d].includes(b) ? 0x3f : b,
+    )
+
+  it('is still read as UTF-8', () => {
+    let buffer = damage(
+      '(;GM[1]FF[4]SZ[19]GN[第25届三星杯]PB[柯洁]PW[申真谞]BR[九段]WR[九段]KM[6.5];B[pd];W[dp])',
+    )
+    let root = sgf.parseBuffer(buffer)[0]
+
+    assert.equal(root.data.PW[0], '申真谞')
+    assert.equal(root.data.GN[0], '第25届三星\ufffd?\ufffd')
+    assert.equal(root.data.PB[0], '柯\ufffd?')
+    assert.equal(root.data.BR[0], '\ufffd?段')
+    assert.equal(root.data.KM[0], '6.5')
+    assert.equal(root.children[0].children[0].data.W[0], 'dp')
+  })
+
+  it("doesn't let a value run into the next one", () => {
+    // Read as Shift_JIS, the last byte of 胜 takes the bracket after it for
+    // its second byte, and the value never ends.
+    let buffer = damage(
+      '(;GM[1]FF[4]SZ[19]PB[猎豹围棋]PW[白旋风]BR[九段]WR[九段]KM[0];B[pd]C[黑中盘胜])',
+    )
+    let root = sgf.parseBuffer(buffer)[0]
+
+    assert.deepEqual(Object.keys(root.data), [
+      'GM',
+      'FF',
+      'SZ',
+      'PB',
+      'PW',
+      'BR',
+      'WR',
+      'KM',
+    ])
+    assert.equal(root.data.PW[0], '白旋风')
+    assert.equal(root.children[0].data.C[0], '黑中盘胜')
+  })
+
+  it('goes for a surrogate pair written as two characters too', () => {
+    // What Java writes for anything outside the basic plane. Not valid UTF-8,
+    // but the rest of the file is.
+    let buffer = Buffer.concat([
+      Buffer.from('(;GM[1]FF[4]PB[柯洁 '),
+      Buffer.from([0xed, 0xa0, 0xbd, 0xed, 0xb8, 0x80]),
+      Buffer.from(']PW[申真谞];B[pd])'),
+    ])
+    let root = sgf.parseBuffer(buffer)[0]
+
+    assert.ok(root.data.PB[0].startsWith('柯洁 '))
+    assert.equal(root.data.PW[0], '申真谞')
+  })
+
+  it("isn't seen in a question mark after an accented letter", () => {
+    let buffer = Buffer.from(
+      '(;GM[1]FF[4]PB[Schmidt]PW[Weber]C[Ist das gro\xdf?];B[pd])',
+      'latin1',
+    )
+
+    assert.equal(sgf.parseBuffer(buffer)[0].data.C[0], 'Ist das groß?')
+  })
+})
+
+test('reads typographic punctuation in English text as windows-1252', () => {
+  // Quotes, dashes and ellipses pasted into a review are often the only high
+  // bytes in it. They aren't letters, so no candidate gets a score from them.
+  let comment =
+    'That’s the vital point — White’s corner is weak… “Tenuki” loses the game.'
+  let text = `(;GM[1]FF[4]PB[Black]PW[White]C[${comment}];B[pd])`
+  let root = sgf.parseBuffer(iconv.encode(text, 'windows-1252'))[0]
+
+  assert.equal(root.data.C[0], comment)
+})
+
+describe('a few non-ASCII characters in text that is otherwise ASCII', () => {
+  let parse = (text, encoding) =>
+    sgf.parseBuffer(iconv.encode(text, encoding))[0].data
+
+  it('reads Chinese terms in an English review as Chinese', () => {
+    let comment =
+      'Black sets up the two-star opening (二连星布局) and White takes the last corner. A calm start for both.'
+
+    assert.equal(
+      parse(`(;GM[1]FF[4]PB[Black]PW[White]C[${comment}];B[pd])`, 'gbk').C[0],
+      comment,
+    )
+  })
+
+  it('reads a symbol next to a name as Shift_JIS', () => {
+    // Each on its own: the first byte of all three is one windows-1252 has no
+    // character for.
+    for (let name of ['hoshi☆', '＊mari＊', 'suzu♪', 'Kim　Minsu']) {
+      assert.equal(parse(`(;GM[1]FF[4]PB[${name}])`, 'shift_jis').PB[0], name)
+    }
+  })
+
+  it('reads letters next to kanji as Shift_JIS', () => {
+    // As windows-1252 this is one word in which the accented letters
+    // outnumber the others.
+    let data = parse('(;GM[1]FF[4]EV[AlphaGo対柯潔])', 'shift_jis')
+
+    assert.equal(data.EV[0], 'AlphaGo対柯潔')
+  })
+
+  it('reads inverted question marks as Spanish, not Polish', () => {
+    let comment = '¿Dónde juegas ahora? ¡Aquí! El niño tiene razón.'
+
+    assert.equal(
+      parse(`(;GM[1]FF[4]C[${comment}];B[pd])`, 'windows-1252').C[0],
+      comment,
+    )
+  })
+
+  it('reads a doubled accent used as a quotation mark as windows-1252', () => {
+    let comment = 'See ``Shape up´´ for more on this kind of move.'
+
+    assert.equal(
+      parse(`(;GM[1]FF[4]C[${comment}];B[pd])`, 'windows-1252').C[0],
+      comment,
+    )
+  })
+})
+
+describe('Korean with a few other characters in it', () => {
+  it('is recognized with a hanja next to a name', () => {
+    // 23 hangul and one hanja: all of it is everyday Chinese in GB 2312.
+    let text =
+      '(;GM[1]FF[4]SZ[19]TE[2024 레전드리그 4라운드]PB[최규병 9단]PW[이상훈(大) 9단]RE[흑 불계승];B[pd];W[dp])'
+    let root = sgf.parseBuffer(iconv.encode(text, 'euc-kr'))[0]
+
+    assert.equal(root.data.PW[0], '이상훈(大) 9단')
+    assert.equal(root.data.TE[0], '2024 레전드리그 4라운드')
+  })
+
+  it('is recognized after an escaped bracket', () => {
+    // Chat as servers record it: the text comes after the rank.
+    let comment =
+      'kim [9d\\]: 안녕하세요, 잘 부탁드립니다. 좋은 대국이었습니다.'
+    let text = `(;GM[1]FF[4]PB[kim]PW[lee];B[pd]C[${comment}])`
+    let root = sgf.parseBuffer(iconv.encode(text, 'euc-kr'))[0]
+
+    assert.equal(
+      root.children[0].data.C[0],
+      'kim [9d]: 안녕하세요, 잘 부탁드립니다. 좋은 대국이었습니다.',
+    )
+  })
+
+  it('is recognized in a long commentary with a misspelt syllable', () => {
+    // 됬 isn't in KS X 1001, only in the cp949 extension. One of them is
+    // enough for jschardet to rule Korean out.
+    let comment =
+      '흑이 우상귀에서 실리를 차지하고 백은 중앙에 두터움을 쌓았습니다. ' +
+      '좌변 접전에서 백이 주도권을 잡았지만 흑도 침착하게 받아서 형세는 팽팽합니다. ' +
+      '하변 패싸움이 승부처가 됬고 흑이 팻감 부족으로 물러나면서 백이 조금 앞서게 되었습니다. ' +
+      '끝내기에서 백이 정확하게 마무리하여 반집 차이로 이겼습니다.'
+    let text = `(;GM[1]FF[4]SZ[19]PB[신진서]PW[박정환]C[${comment}];B[pd];W[dp])`
+    let root = sgf.parseBuffer(iconv.encode(text, 'cp949'))[0]
+
+    assert.equal(root.data.C[0], comment)
+    assert.equal(root.data.PB[0], '신진서')
+  })
+})
+
+describe('reads real game records in their encoding', () => {
+  // sgf/encoding/real/<encoding>/ holds excerpts of game records found in the
+  // wild (see the README there). Each has to parse as it does when the
+  // encoding of its directory is given: the one it declares in CA, whatever
+  // its text looks like, or else the one it is really in. The exceptions are
+  // in encoding-misread.js.
+  let root = path.resolve(__dirname, 'sgf/encoding/real')
+  let known = Object.values(misread).flat()
+  let encodings = fs
+    .readdirSync(root)
+    .filter((name) => fs.statSync(path.join(root, name)).isDirectory())
+
+  it('lists only files that exist as misread', () => {
+    for (let name of known)
+      assert.ok(fs.existsSync(path.join(root, name)), name)
+    assert.equal(new Set(known).size, known.length)
+  })
+
+  for (let encoding of encodings) {
+    it(encoding, () => {
+      let files = fs
+        .readdirSync(path.join(root, encoding))
+        .filter((name) => name.endsWith('.sgf'))
+        .sort()
+      let wrong = files.filter((name) => {
+        let buffer = fs.readFileSync(path.join(root, encoding, name))
+        let expected = sgf.parseBuffer(buffer, {encoding})
+
+        try {
+          assert.deepEqual(sgf.parseBuffer(buffer), expected)
+          return false
+        } catch (err) {
+          return true
+        }
+      })
+
+      assert.ok(files.length > 0)
+      assert.deepEqual(
+        wrong.map((name) => `${encoding}/${name}`),
+        known.filter((name) => name.startsWith(`${encoding}/`)).sort(),
+      )
+    })
+  }
+})
+
 describe('recovers the encoding of game records without CA[]', () => {
   // How many records are read back correctly, out of every name in the corpus
   // paired with another one: with the names alone, with an event, and with an
@@ -235,6 +489,28 @@ describe('recovers the encoding of game records without CA[]', () => {
       })
     }
   }
+})
+
+test('bases the guess on the start of a large file', () => {
+  let comment = '黑棋在右上角占据实地，白棋选择在中央构筑厚势。'.repeat(40)
+  let game = `(;GM[1]FF[4]PB[柯洁]PW[申真谞];B[pd]C[${comment}])`
+  let buffer = iconv.encode(game.repeat(300), 'gbk')
+  let seen = []
+  let detectAll = jschardet.detectAll
+
+  jschardet.detectAll = (sample, ...args) => {
+    seen.push(sample.length)
+    return detectAll(sample, ...args)
+  }
+
+  try {
+    assert.equal(sgf.parseBuffer(buffer)[0].data.PB[0], '柯洁')
+  } finally {
+    jschardet.detectAll = detectAll
+  }
+
+  assert.ok(seen.length > 0)
+  assert.ok(seen.every((length) => length < buffer.length / 10))
 })
 
 test('guesses an encoding for any bytes', () => {
