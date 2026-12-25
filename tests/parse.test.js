@@ -265,6 +265,36 @@ test('should ignore empty variations', () => {
   )
 })
 
+test('should ignore game trees and variations without nodes', () => {
+  assert.deepEqual(sgf.parse('('), [])
+  assert.deepEqual(sgf.parse('(())'), [])
+  assert.equal(sgf.parse('(;B[aa])(').length, 1)
+  assert.deepEqual(sgf.parse('a(')[0].children, [])
+  assert.deepEqual(sgf.parse('(;B[aa](')[0].children, [])
+})
+
+test('should attach variations of a tree without nodes to the parent', () => {
+  let [root] = sgf.parse('(;B[aa]((;W[bb])(;W[cc])))')
+
+  assert.deepEqual(
+    root.children.map(({data, parentId}) => ({data, parentId})),
+    [
+      {data: {W: ['bb']}, parentId: root.id},
+      {data: {W: ['cc']}, parentId: root.id},
+    ],
+  )
+
+  let rootNodes = sgf.parse('(((;B[aa])(;B[bb])))')
+
+  assert.deepEqual(
+    rootNodes.map(({data, parentId}) => ({data, parentId})),
+    [
+      {data: {B: ['aa']}, parentId: null},
+      {data: {B: ['bb']}, parentId: null},
+    ],
+  )
+})
+
 let languageMap = {
   chinese: '围棋',
   japanese: '囲碁',
