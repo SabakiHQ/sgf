@@ -88,10 +88,13 @@ function _parseTokens(peekableTokens, parentId, options) {
     if (type === 'parenthesis' && value === '(') {
       peekableTokens.next()
 
-      let child = _parseTokens(peekableTokens, node.id, options)
+      let child = _parseTokens(peekableTokens, node.id ?? parentId, options)
 
       if (child != null) {
-        node.children.push(child)
+        // A tree without nodes of its own passes its variations on.
+        for (let x of child.id == null ? child.children : [child]) {
+          node.children.push(x)
+        }
       }
     } else if (type === 'parenthesis' && value === ')') {
       onProgress({progress})
